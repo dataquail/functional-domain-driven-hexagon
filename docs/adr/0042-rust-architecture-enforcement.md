@@ -31,7 +31,7 @@ Three tools, one policy file, one proof gate:
   `cargo metadata`, parse — asserting the rule fires; then a hand-written table of allowed cases, the gaps a weaker
   tool would leave, and cargo-deny's bans run against the same fixture with the real `deny.toml`. It also fails if
   the fixture baseline is not clean, or if any rule selects nothing in the fixture (goodbones' "vacant"). Today:
-  **196 refused, 38 allowed**, 38 of them over a copy of the real tree.
+  **197 refused, 39 allowed**, 38 of them over a copy of the real tree.
 - `pnpm lint:rust-architecture` = `cargo xtask arch && cargo deny --log-level error check`;
   `pnpm lint:rust-probes` = `cargo xtask arch-probes`; both are in `pnpm check:rust`.
 
@@ -358,9 +358,9 @@ or the task runner); test files, `tests/` and `src/bin/` entrypoints are outside
   `make_durable_unit_of_work`); the platform-infra `*_live` names are still a guess Phase 2 reconciles.
 - `arch-probes` needs cargo-deny installed (`cargo install --locked cargo-deny`) and takes about two and a half minutes
   in a debug build: every dependency edge is a disk copy through `cargo metadata`.
-- `platform-surface-only-at-roots` admits `*_module::platform::*Module` from another module's `module` crate: the
-  real `module.rs` files name `RoleModule` through `platform`, where TS names `role.module.ts`. Moving the record to
-  the module crate's root is a follow-up for the module owners; the allowance then tightens to roots only.
+- `platform-surface-only-at-roots` refuses every `<peer>_module::platform` path from another module: a `module.rs`
+  provides a peer as `<peer>_module::module::<Peer>Module`, its wiring surface, as `todos.module.ts` names
+  `role.module.ts` (ADR-0032). `arch-probes` pins both verdicts over the real tree.
 - Allowlists are deliberately tight for module crates and generous for platform crates; widening one is an edit to
   `crates/architecture.toml`, in review.
 

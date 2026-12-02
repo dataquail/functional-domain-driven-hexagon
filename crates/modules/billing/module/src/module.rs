@@ -15,9 +15,9 @@ use billing_infrastructure::repositories::webhook_event::repository_live::Webhoo
 use billing_interface::events::stripe_webhook::event_adapter::subscribe_stripe_webhook_event_adapter;
 use cqrs::Dispatcher;
 use kernel::ports::{AppAuthz, Clock, Crypto};
-use organization_module::platform::OrganizationModule;
+use organization_module::module::OrganizationModule;
 use platform_infra::cqrs_runtime::CqrsRuntime;
-use role_module::platform::RoleModule;
+use role_module::module::RoleModule;
 
 use crate::command_handlers::{BillingCommandDependencies, billing_commands};
 use crate::query_handlers::{BillingQueryDependencies, billing_queries};

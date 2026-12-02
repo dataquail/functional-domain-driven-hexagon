@@ -1137,6 +1137,22 @@ pub fn real_table() -> Vec<Case> {
             expect: vec![Refuses("no-cross-schema-sql")],
         },
         Case {
+            name: "real: todos' module.rs provides role through role's platform surface",
+            mutations: vec![append(
+                "crates/modules/todos/module/src/module.rs",
+                "use role_module::platform::RoleModule as _;\n",
+            )],
+            expect: vec![Refuses("platform-surface-only-at-roots")],
+        },
+        Case {
+            name: "real: todos' module.rs provides role through role's wiring surface",
+            mutations: vec![append(
+                "crates/modules/todos/module/src/module.rs",
+                "use role_module::module::RoleModule as _;\n",
+            )],
+            expect: vec![Allows("platform-surface-only-at-roots")],
+        },
+        Case {
             name: "real: unsafe in the Worker crate",
             mutations: vec![append(
                 "crates/platform-worker/src/lib.rs",
