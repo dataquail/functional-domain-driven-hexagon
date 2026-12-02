@@ -557,3 +557,22 @@ mod tests {
         ));
     }
 }
+
+/// The line of every `unsafe` keyword in `text`, read as tokens so macro bodies count and
+/// comments and strings do not.
+pub fn unsafe_lines(text: &str) -> Vec<usize> {
+    fn walk(stream: TokenStream, out: &mut Vec<usize>) {
+        for token in stream {
+            match token {
+                TokenTree::Ident(ident) if ident == "unsafe" => out.push(line_of(ident.span())),
+                TokenTree::Group(group) => walk(group.stream(), out),
+                _ => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if let Ok(stream) = text.parse::<TokenStream>() {
+        walk(stream, &mut out);
+    }
+    out
+}

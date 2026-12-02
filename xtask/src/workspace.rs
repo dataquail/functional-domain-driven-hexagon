@@ -29,6 +29,7 @@ pub struct DepInfo {
     /// The features this dependency edge enables explicitly.
     pub features: Vec<String>,
     pub default_features: bool,
+    pub optional: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -116,6 +117,7 @@ impl Workspace {
                     rename: dependency.rename.clone(),
                     features: dependency.features.clone(),
                     default_features: dependency.uses_default_features,
+                    optional: dependency.optional,
                 })
                 .collect();
             let roots = package

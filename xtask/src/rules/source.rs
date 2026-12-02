@@ -8,7 +8,7 @@ use crate::manifest::{
     SurfaceRule,
 };
 use crate::pattern::{Captures, render};
-use crate::syntax::{async_fns, banned_calls, line_of};
+use crate::syntax::{Site, async_fns, banned_calls, line_of, unsafe_lines};
 use crate::tree::is_test_file;
 
 pub fn compile(manifest: &Manifest, errors: &mut Vec<String>, rules: &mut Vec<Box<dyn Rule>>) {
@@ -351,8 +351,21 @@ impl Rule for Members {
     }
 
     fn check(&self, cx: &Cx<'_>, out: &mut Vec<Finding>) {
-        for (path, file, _) in selected(cx, &self.selector, true) {
+        let skip_tests = self.rule.check != MembersCheck::NoUnsafe;
+        for (path, file, _) in selected(cx, &self.selector, skip_tests) {
             let sites = match self.rule.check {
+                MembersCheck::NoUnsafe => cx
+                    .tree
+                    .files
+                    .get(path)
+                    .map(|text| unsafe_lines(text))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|line| Site {
+                        name: "unsafe".to_owned(),
+                        line,
+                    })
+                    .collect(),
                 MembersCheck::BannedCalls => {
                     banned_calls(file, &self.rule.methods, &self.rule.macros)
                 }
@@ -377,7 +390,13 @@ impl Rule for Members {
     }
 
     fn selects(&self, cx: &Cx<'_>) -> bool {
-        selected(cx, &self.selector, true).next().is_some()
+        selected(
+            cx,
+            &self.selector,
+            self.rule.check != MembersCheck::NoUnsafe,
+        )
+        .next()
+        .is_some()
     }
 
     fn probe(&self) -> Mutation {

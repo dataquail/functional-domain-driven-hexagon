@@ -94,6 +94,69 @@ impl Rule for KindRule {
                         self.kind.dev_external.clone()
                     });
                 }
+                let module = captures.get("module").cloned().unwrap_or_default();
+                if let Some(modules) = self.kind.only.get(&dep.name)
+                    && !modules.contains(&module)
+                {
+                    out.push(Finding {
+                        file: manifest_path.clone(),
+                        line: manifest_line(&info.manifest, &dep.name),
+                        rule: self.kind.id.clone(),
+                        detail: format!(
+                            "`{}` takes `{}`, which a {} crate may take only in {}",
+                            info.name,
+                            dep.name,
+                            self.kind.id,
+                            modules.join(", ")
+                        ),
+                        message: self.kind.message.clone(),
+                    });
+                }
+                if let Some(features) = self.kind.optional.get(&dep.name)
+                    && !dev
+                {
+                    let enabling: Vec<&String> = info
+                        .features
+                        .iter()
+                        .filter(|(_, implied)| {
+                            implied.iter().any(|entry| {
+                                entry == &format!("dep:{}", dep.name)
+                                    || entry == &dep.name
+                                    || entry.starts_with(&format!("{}/", dep.name))
+                            })
+                        })
+                        .map(|(feature, _)| feature)
+                        .filter(|feature| !features.contains(feature))
+                        .collect();
+                    if !dep.optional || !enabling.is_empty() {
+                        out.push(Finding {
+                            file: manifest_path.clone(),
+                            line: manifest_line(&info.manifest, &dep.name),
+                            rule: self.kind.id.clone(),
+                            detail: format!(
+                                "`{}` takes `{}` {}; a {} crate takes it only as an optional \
+                                 dependency of its {} feature",
+                                info.name,
+                                dep.name,
+                                if dep.optional {
+                                    format!(
+                                        "through {}",
+                                        enabling
+                                            .iter()
+                                            .map(|f| format!("`{f}`"))
+                                            .collect::<Vec<_>>()
+                                            .join(", ")
+                                    )
+                                } else {
+                                    "unconditionally".to_owned()
+                                },
+                                self.kind.id,
+                                features.join("/")
+                            ),
+                            message: self.kind.message.clone(),
+                        });
+                    }
+                }
                 if !self.allowed(&templates, &dep.name, &captures) {
                     out.push(Finding {
                         file: manifest_path.clone(),
@@ -219,6 +282,31 @@ impl Rule for CheckRule {
                     }
                 }
             }
+            CrateCheckKind::WorkspaceForbidsUnsafe => {
+                let forbids = cx
+                    .tree
+                    .files
+                    .get("Cargo.toml")
+                    .and_then(|text| text.parse::<toml::Table>().ok())
+                    .and_then(|table| {
+                        table
+                            .get("workspace")?
+                            .get("lints")?
+                            .get("rust")?
+                            .get("unsafe_code")?
+                            .as_str()
+                            .map(|level| level == "forbid")
+                    })
+                    .unwrap_or(false);
+                if !forbids {
+                    out.push(self.finding(
+                        "Cargo.toml".to_owned(),
+                        1,
+                        "the workspace does not set `[workspace.lints.rust] unsafe_code = \"forbid\"`"
+                            .to_owned(),
+                    ));
+                }
+            }
             CrateCheckKind::ForbidUnsafe => {
                 for info in &cx.workspace.crates {
                     for root in &info.roots {
@@ -259,6 +347,10 @@ impl Rule for CheckRule {
                     .unwrap_or_else(|| "kernel".to_owned()),
             },
             CrateCheckKind::LintsWorkspace => Mutation::DropLints { crate_dir },
+            CrateCheckKind::WorkspaceForbidsUnsafe => Mutation::WriteFile {
+                path: "Cargo.toml".to_owned(),
+                content: "[workspace]\nresolver = \"3\"\nmembers = [\"xtask\"]\n".to_owned(),
+            },
             CrateCheckKind::ForbidUnsafe => Mutation::CrateRoot {
                 crate_dir,
                 content: "pub fn probe() {}\n".to_owned(),

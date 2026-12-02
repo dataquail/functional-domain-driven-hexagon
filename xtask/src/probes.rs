@@ -47,6 +47,16 @@ fn depend(crate_dir: &str, dependency: &str) -> Mutation {
     }
 }
 
+fn cqrs_manifest(feature: &str) -> String {
+    format!(
+        "[package]\nname = \"cqrs\"\nversion = \"0.0.0\"\nedition = \"2024\"\nlicense = \"MIT\"\n\
+         publish = false\n\n[features]\n{feature} = [\"dep:unit-of-work-core\"]\n\n[dependencies]\n\
+         cqrs-core = {{ path = \"../cqrs-core\" }}\n\
+         unit-of-work-core = {{ path = \"../unit-of-work-core\", optional = true }}\n\n\
+         [lints]\nworkspace = true\n"
+    )
+}
+
 const DOMAIN: &str = "crates/modules/todos/domain";
 const QUERY: &str = "crates/modules/todos/application/src/queries/find_todo/handler.rs";
 const HANDLER_HEAD: &str = "pub fn find_todo_handler() {}\n";
@@ -197,7 +207,18 @@ pub fn table() -> Vec<Case> {
                 "crates/modules/todos/interface/src/http/create_todo/endpoint.rs",
                 "use todos_domain::ports::clients::mailer_client::MailerClient;\n",
             )],
-            expect: vec![Allows("endpoints-reach-use-cases")],
+            expect: vec![Refuses("endpoints-reach-use-cases")],
+        },
+        Case {
+            name: "endpoint_groups wires a client port its module provides as an http dep",
+            mutations: vec![write(
+                "crates/modules/todos/interface/src/http/endpoint_groups.rs",
+                "use todos_domain::ports::clients::mailer_client::MailerClient;\n",
+            )],
+            expect: vec![
+                Allows("endpoint-groups-wire-client-ports"),
+                Allows("endpoints-reach-use-cases"),
+            ],
         },
         Case {
             name: "an endpoint names a repository port",
@@ -221,7 +242,7 @@ pub fn table() -> Vec<Case> {
                 "crates/modules/todos/interface/src/http/create_todo/endpoint.rs",
                 "use todos_infrastructure::clients::stripe::client::StripeClient;\n",
             )],
-            expect: vec![Allows("endpoints-reach-use-cases")],
+            expect: vec![Refuses("endpoints-reach-use-cases")],
         },
         Case {
             name: "a subdomain names another subdomain",
@@ -316,9 +337,9 @@ pub fn table() -> Vec<Case> {
             expect: vec![DenyRefuses, Refuses("module-application")],
         },
         Case {
-            name: "cargo-deny: reqwest in an infrastructure crate",
+            name: "cargo-deny: reqwest in an infrastructure crate (deny allows it; `only` keeps it to billing)",
             mutations: vec![depend("crates/modules/todos/infrastructure", "reqwest")],
-            expect: vec![DenyAllows, Allows("module-infrastructure")],
+            expect: vec![DenyAllows, Refuses("module-infrastructure")],
         },
         Case {
             name: "cargo-deny: openssl anywhere",
@@ -377,9 +398,25 @@ pub fn table() -> Vec<Case> {
             expect: vec![Refuses("lib-cqrs-core")],
         },
         Case {
-            name: "cqrs takes unit-of-work-core for its testing samples",
-            mutations: vec![depend("crates/libs/cqrs", "unit-of-work-core")],
+            name: "cqrs takes unit-of-work-core, optional, for its testing samples",
+            mutations: vec![write(
+                "crates/libs/cqrs/Cargo.toml",
+                &cqrs_manifest("testing"),
+            )],
             expect: vec![Allows("lib-cqrs")],
+        },
+        Case {
+            name: "cqrs turns unit-of-work-core on outside its testing feature",
+            mutations: vec![write(
+                "crates/libs/cqrs/Cargo.toml",
+                &cqrs_manifest("default"),
+            )],
+            expect: vec![Refuses("lib-cqrs")],
+        },
+        Case {
+            name: "cqrs takes unit-of-work-core unconditionally",
+            mutations: vec![depend("crates/libs/cqrs", "unit-of-work-core")],
+            expect: vec![Refuses("lib-cqrs")],
         },
         Case {
             name: "cqrs takes the unit-of-work runtime",
@@ -400,16 +437,14 @@ pub fn run(engine: &Engine, repo_root: &Path, out: &mut impl Write) -> Result<bo
     let mut refused = 0;
     let mut allowed = 0;
     let mut failures: Vec<String> = Vec::new();
-    let mut say = |line: String| {
-        let _ = writeln!(out, "{line}");
-    };
+    let mut lines: Vec<String> = Vec::new();
 
     let baseline = scratch.join("baseline");
     copy_dir(&fixture, &baseline)?;
     let findings = check_dir(engine, &baseline)?;
     if findings.is_empty() {
         allowed += 1;
-        say("allowed  [*] the fixture workspace passes every rule".to_owned());
+        lines.push("allowed  [*] the fixture workspace passes every rule".to_owned());
     } else {
         failures.push(format!(
             "the fixture baseline must pass every rule, but:\n{}",
@@ -433,7 +468,7 @@ pub fn run(engine: &Engine, repo_root: &Path, out: &mut impl Write) -> Result<bo
         let findings = check_dir(engine, &case_dir)?;
         if findings.iter().any(|finding| finding.rule == rule.id()) {
             refused += 1;
-            say(format!("refused  [{}] its own probe", rule.id()));
+            lines.push(format!("refused  [{}] its own probe", rule.id()));
         } else {
             failures.push(format!(
                 "[{}] did not refuse its own probe {mutation:?} in the fixture",
@@ -442,56 +477,55 @@ pub fn run(engine: &Engine, repo_root: &Path, out: &mut impl Write) -> Result<bo
         }
     }
 
-    for (index, case) in table().into_iter().enumerate() {
-        let case_dir = scratch.join(format!("case-{index}"));
-        copy_dir(&baseline, &case_dir)?;
-        for mutation in &case.mutations {
-            plant_on_disk(&case_dir, mutation)?;
-        }
-        let needs_xtask = case
-            .expect
-            .iter()
-            .any(|expect| matches!(expect, Expect::Refuses(_) | Expect::Allows(_)));
-        let findings = if needs_xtask {
-            check_dir(engine, &case_dir)?
-        } else {
-            Vec::new()
-        };
-        for expect in &case.expect {
-            let (passed, label) = match expect {
-                Expect::Refuses(rule) => (
-                    findings.iter().any(|f| f.rule == *rule),
-                    format!("refused  [{rule}]"),
-                ),
-                Expect::Allows(rule) => (
-                    !findings.iter().any(|f| f.rule == *rule),
-                    format!("allowed  [{rule}]"),
-                ),
-                Expect::DenyRefuses => (
-                    !cargo_deny(&case_dir, &deny_config)?,
-                    "refused  [cargo-deny]".to_owned(),
-                ),
-                Expect::DenyAllows => (
-                    cargo_deny(&case_dir, &deny_config)?,
-                    "allowed  [cargo-deny]".to_owned(),
-                ),
-            };
-            if passed {
-                if label.starts_with("refused") {
-                    refused += 1;
-                } else {
-                    allowed += 1;
-                }
-                say(format!("{label} {}", case.name));
-            } else {
-                failures.push(format!(
-                    "{} — expected {expect:?}; the xtask reported:\n{}",
-                    case.name,
-                    render_findings(&findings)
-                ));
-            }
-        }
+    let mut tally = Tally {
+        refused,
+        allowed,
+        failures,
+        lines: Vec::new(),
+    };
+    run_table(
+        engine,
+        &baseline,
+        &scratch.join("fixture"),
+        table(),
+        false,
+        &deny_config,
+        &mut tally,
+    )?;
+
+    let real = scratch.join("real");
+    copy_real(repo_root, &real)?;
+    let findings = check_real(engine, &real)?;
+    if findings.is_empty() {
+        tally.allowed += 1;
+        tally.lines.push(
+            "allowed  [*] a copy of the real workspace passes every rule, slack included"
+                .to_owned(),
+        );
+    } else {
+        tally.failures.push(format!(
+            "the real workspace must pass every rule, but:\n{}",
+            render_findings(&findings)
+        ));
     }
+    run_table(
+        engine,
+        &real,
+        &scratch.join("real-case"),
+        real_table(),
+        true,
+        &deny_config,
+        &mut tally,
+    )?;
+    for line in lines.iter().chain(&tally.lines) {
+        let _ = writeln!(out, "{line}");
+    }
+    let Tally {
+        refused,
+        allowed,
+        failures,
+        ..
+    } = tally;
 
     let _ = std::fs::remove_dir_all(&scratch);
     let _ = writeln!(
@@ -731,5 +765,410 @@ pub fn plant_on_disk(root: &Path, mutation: &Mutation) -> Result<(), String> {
         Mutation::CrateRoot { crate_dir, content } => {
             write_file(&root.join(crate_dir).join("src/lib.rs"), content)
         }
+        Mutation::AppendFile { path, content } => {
+            let target = root.join(path);
+            let existing = std::fs::read_to_string(&target)
+                .map_err(|error| format!("{}: {error}", target.display()))?;
+            write_file(&target, &format!("{existing}\n{content}"))
+        }
+        Mutation::DropDependency {
+            crate_dir,
+            dependency,
+        } => edit_manifest(&root.join(crate_dir).join("Cargo.toml"), |table| {
+            for key in ["dependencies", "dev-dependencies"] {
+                if let Some(deps) = table.get_mut(key).and_then(toml::Value::as_table_mut) {
+                    deps.remove(dependency);
+                }
+            }
+            Ok(())
+        }),
     }
+}
+
+struct Tally {
+    refused: usize,
+    allowed: usize,
+    failures: Vec<String>,
+    lines: Vec<String>,
+}
+
+fn run_table(
+    engine: &Engine,
+    base: &Path,
+    scratch: &Path,
+    cases: Vec<Case>,
+    slack: bool,
+    deny_config: &Path,
+    tally: &mut Tally,
+) -> Result<(), String> {
+    let loaded = if slack { Some(load_dir(base)?) } else { None };
+    for (index, case) in cases.into_iter().enumerate() {
+        let in_memory = case
+            .mutations
+            .iter()
+            .all(|mutation| matches!(mutation, Mutation::AppendFile { .. }))
+            && !case
+                .expect
+                .iter()
+                .any(|expect| matches!(expect, Expect::DenyRefuses | Expect::DenyAllows));
+        if let (true, Some((tree, workspace))) = (in_memory, &loaded) {
+            let mut tree = tree.clone();
+            for mutation in &case.mutations {
+                if let Mutation::AppendFile { path, content } = mutation {
+                    let existing = tree.files.get(path).cloned().ok_or_else(|| {
+                        format!(
+                            "{}: appending to {path}, which the tree does not hold",
+                            case.name
+                        )
+                    })?;
+                    tree.add_file(path, &format!("{existing}\n{content}"));
+                }
+            }
+            let mut findings = engine.check(&tree, workspace);
+            findings.extend(engine.slack(workspace));
+            judge(&case, &findings, None, deny_config, tally)?;
+            continue;
+        }
+        let case_dir = scratch.join(index.to_string());
+        copy_dir(base, &case_dir)?;
+        if base.join("Cargo.lock").exists() {
+            std::fs::copy(base.join("Cargo.lock"), case_dir.join("Cargo.lock"))
+                .map_err(|error| format!("copying Cargo.lock: {error}"))?;
+        }
+        for mutation in &case.mutations {
+            plant_on_disk(&case_dir, mutation)?;
+        }
+        let needs_xtask = case
+            .expect
+            .iter()
+            .any(|expect| matches!(expect, Expect::Refuses(_) | Expect::Allows(_)));
+        let findings = match (needs_xtask, slack) {
+            (false, _) => Vec::new(),
+            (true, false) => check_dir(engine, &case_dir)?,
+            (true, true) => check_real(engine, &case_dir)?,
+        };
+        judge(&case, &findings, Some(&case_dir), deny_config, tally)?;
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+    Ok(())
+}
+
+fn judge(
+    case: &Case,
+    findings: &[Finding],
+    case_dir: Option<&Path>,
+    deny_config: &Path,
+    tally: &mut Tally,
+) -> Result<(), String> {
+    let deny = |config: &Path| -> Result<bool, String> {
+        case_dir.map_or_else(
+            || Err(format!("{}: cargo-deny needs the case on disk", case.name)),
+            |dir| cargo_deny(dir, config),
+        )
+    };
+    {
+        for expect in &case.expect {
+            let (passed, label) = match expect {
+                Expect::Refuses(rule) => (
+                    findings.iter().any(|f| f.rule == *rule),
+                    format!("refused  [{rule}]"),
+                ),
+                Expect::Allows(rule) => (
+                    !findings.iter().any(|f| f.rule == *rule),
+                    format!("allowed  [{rule}]"),
+                ),
+                Expect::DenyRefuses => (!deny(deny_config)?, "refused  [cargo-deny]".to_owned()),
+                Expect::DenyAllows => (deny(deny_config)?, "allowed  [cargo-deny]".to_owned()),
+            };
+            if passed {
+                if label.starts_with("refused") {
+                    tally.refused += 1;
+                } else {
+                    tally.allowed += 1;
+                }
+                tally.lines.push(format!("{label} {}", case.name));
+            } else {
+                tally.failures.push(format!(
+                    "{} — expected {expect:?}; the xtask reported:\n{}",
+                    case.name,
+                    render_findings(findings)
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The real workspace as `arch` sees it: the root manifests and every crate, without build output
+/// or the fixture.
+fn copy_real(repo_root: &Path, to: &Path) -> Result<(), String> {
+    for file in ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"] {
+        let from = repo_root.join(file);
+        if from.exists() {
+            write_file(
+                &to.join(file),
+                &std::fs::read_to_string(&from).map_err(|error| format!("{file}: {error}"))?,
+            )?;
+        }
+    }
+    copy_dir(&repo_root.join("crates"), &to.join("crates"))?;
+    for entry in ["Cargo.toml", "README.md", "src"] {
+        let from = repo_root.join("xtask").join(entry);
+        if from.is_dir() {
+            copy_dir(&from, &to.join("xtask").join(entry))?;
+        } else if from.exists() {
+            write_file(
+                &to.join("xtask").join(entry),
+                &std::fs::read_to_string(&from).map_err(|error| format!("{entry}: {error}"))?,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn check_real(engine: &Engine, dir: &Path) -> Result<Vec<Finding>, String> {
+    let tree = SourceTree::load(dir)?;
+    let (workspace, metadata_failure) = crate::engine::workspace_or_finding(dir);
+    let mut findings = engine.check(&tree, &workspace);
+    findings.extend(engine.slack(&workspace));
+    findings.extend(metadata_failure);
+    Ok(findings)
+}
+
+fn append(path: &str, content: &str) -> Mutation {
+    Mutation::AppendFile {
+        path: path.to_owned(),
+        content: content.to_owned(),
+    }
+}
+
+const REAL_TODOS: &str = "crates/modules/todos";
+const REAL_QUERY: &str = "crates/modules/todos/application/src/queries/list_todos/handler.rs";
+const REAL_COMMAND: &str = "crates/modules/todos/application/src/commands/create_todo/handler.rs";
+const REAL_ENDPOINT: &str = "crates/modules/todos/interface/src/http/create/endpoint.rs";
+const REAL_REPOSITORY: &str =
+    "crates/modules/todos/infrastructure/src/repositories/todos/repository_live.rs";
+const REAL_POLICY: &str =
+    "crates/modules/todos/application/src/policies/is_todo_org_member_policy.rs";
+const REAL_ORG_ACL: &str =
+    "crates/modules/organization/infrastructure/src/acl/users_lookup/acl_live.rs";
+const REAL_WALLET_EVENTS: &str =
+    "crates/modules/wallet/interface/src/events/organization/event_adapter.rs";
+
+/// `lint:edges` over the real tree: edges between the crates and tiers that exist, each with the
+/// verdict the policy must give, judged against a fresh copy of the workspace.
+pub fn real_table() -> Vec<Case> {
+    use Expect::{Allows, DenyAllows, DenyRefuses, Refuses};
+    let todos = |tier: &str| format!("{REAL_TODOS}/{tier}");
+    vec![
+        Case {
+            name: "real: todos-domain takes database",
+            mutations: vec![depend(&todos("domain"), "database")],
+            expect: vec![Refuses("module-domain")],
+        },
+        Case {
+            name: "real: todos-domain takes the cqrs runtime",
+            mutations: vec![depend(&todos("domain"), "cqrs")],
+            expect: vec![Refuses("module-domain")],
+        },
+        Case {
+            name: "real: todos-domain turns the kernel's application feature on",
+            mutations: vec![Mutation::AddDependency {
+                crate_dir: todos("domain"),
+                dependency: "kernel".to_owned(),
+                dev: false,
+                features: vec!["application".to_owned()],
+            }],
+            expect: vec![Refuses("domain-kernel-without-application")],
+        },
+        Case {
+            name: "real: todos-application takes organization-exports",
+            mutations: vec![depend(&todos("application"), "organization-exports")],
+            expect: vec![Refuses("module-application"), DenyRefuses],
+        },
+        Case {
+            name: "real: todos-imports takes organization-exports",
+            mutations: vec![depend(&todos("imports"), "organization-exports")],
+            expect: vec![Allows("module-imports"), DenyAllows],
+        },
+        Case {
+            name: "real: todos-application takes axum",
+            mutations: vec![depend(&todos("application"), "axum")],
+            expect: vec![Refuses("module-application"), DenyRefuses],
+        },
+        Case {
+            name: "real: todos-infrastructure takes reqwest (billing's SDK)",
+            mutations: vec![depend(&todos("infrastructure"), "reqwest")],
+            expect: vec![Refuses("module-infrastructure")],
+        },
+        Case {
+            name: "real: platform-infra takes a module",
+            mutations: vec![depend("crates/platform-infra", "todos-module")],
+            expect: vec![Refuses("platform-infra")],
+        },
+        Case {
+            name: "real: app takes the Worker entrypoint",
+            mutations: vec![depend("crates/app", "platform-worker")],
+            expect: vec![Refuses("app")],
+        },
+        Case {
+            name: "real: app takes the workers-rs runtime",
+            mutations: vec![depend("crates/app", "worker")],
+            expect: vec![Refuses("app"), DenyRefuses],
+        },
+        Case {
+            name: "real: organization's ACL adapter names its imports gateway",
+            mutations: vec![append(
+                REAL_ORG_ACL,
+                "use organization_imports::user_access_queries as _;\n",
+            )],
+            expect: vec![
+                Allows("infrastructure-imports-only-in-acl"),
+                Allows("acl-adapters-translate-only"),
+            ],
+        },
+        Case {
+            name: "real: organization's ACL adapter reads the database",
+            mutations: vec![append(REAL_ORG_ACL, "use database::Database as _;\n")],
+            expect: vec![Refuses("acl-adapters-translate-only")],
+        },
+        Case {
+            name: "real: todos' repository names the imports gateway",
+            mutations: vec![append(
+                REAL_REPOSITORY,
+                "use todos_imports::role_access_queries as _;\n",
+            )],
+            expect: vec![Refuses("infrastructure-imports-only-in-acl")],
+        },
+        Case {
+            name: "real: wallet's event adapter names its imports gateway",
+            mutations: vec![append(
+                REAL_WALLET_EVENTS,
+                "use wallet_imports::organization_access_domain_events as _;\n",
+            )],
+            expect: vec![
+                Allows("interface-imports-only-in-events"),
+                Allows("event-adapters-translate"),
+            ],
+        },
+        Case {
+            name: "real: a todos endpoint names the imports gateway",
+            mutations: vec![append(
+                REAL_ENDPOINT,
+                "use todos_imports::role_access_queries as _;\n",
+            )],
+            expect: vec![Refuses("interface-imports-only-in-events")],
+        },
+        Case {
+            name: "real: a query names the todos repository",
+            mutations: vec![append(
+                REAL_QUERY,
+                "use todos_domain::ports::repositories::todos_repository::TodosRepository as _;\n",
+            )],
+            expect: vec![Refuses("queries-read-models-only")],
+        },
+        Case {
+            name: "real: a query names a branded id",
+            mutations: vec![append(
+                REAL_QUERY,
+                "use todos_domain::todo::id::TodoId as _;\n",
+            )],
+            expect: vec![Allows("queries-read-models-only")],
+        },
+        Case {
+            name: "real: a query loads the aggregate root",
+            mutations: vec![append(
+                REAL_QUERY,
+                "use todos_domain::todo::root::TodoRoot as _;\n",
+            )],
+            expect: vec![Refuses("queries-read-models-only")],
+        },
+        Case {
+            name: "real: a command reads the database",
+            mutations: vec![append(REAL_COMMAND, "use database::Database as _;\n")],
+            expect: vec![Refuses("commands-no-database")],
+        },
+        Case {
+            name: "real: a command handler calls root ops",
+            mutations: vec![append(
+                REAL_COMMAND,
+                "use todos_domain::todo::root_ops as _;\n",
+            )],
+            expect: vec![Allows("root-ops-only-from-command-handlers")],
+        },
+        Case {
+            name: "real: an endpoint calls root ops",
+            mutations: vec![append(
+                REAL_ENDPOINT,
+                "use todos_domain::todo::root_ops as _;\n",
+            )],
+            expect: vec![
+                Refuses("root-ops-only-from-command-handlers"),
+                Refuses("endpoints-reach-use-cases"),
+            ],
+        },
+        Case {
+            name: "real: an endpoint reaches the persistence helpers",
+            mutations: vec![append(
+                REAL_ENDPOINT,
+                "use platform_infra::database::criteria_to_where as _;\n",
+            )],
+            expect: vec![Refuses("endpoints-reach-use-cases")],
+        },
+        Case {
+            name: "real: a policy names the todos repository",
+            mutations: vec![append(
+                REAL_POLICY,
+                "use todos_domain::ports::repositories::todos_repository::TodosRepository as _;\n",
+            )],
+            expect: vec![Refuses("policies-read-models-only")],
+        },
+        Case {
+            name: "real: the repository dispatches on the bus",
+            mutations: vec![append(REAL_REPOSITORY, "use cqrs::CommandBus as _;\n")],
+            expect: vec![Refuses("repositories-dumb-persistence")],
+        },
+        Case {
+            name: "real: the repository addresses another module's schema",
+            mutations: vec![append(
+                REAL_REPOSITORY,
+                "pub const ZZ: &str = \"SELECT id FROM \\\"user\\\".users\";\n",
+            )],
+            expect: vec![Refuses("no-cross-schema-sql")],
+        },
+        Case {
+            name: "real: unsafe in the Worker crate",
+            mutations: vec![append(
+                "crates/platform-worker/src/lib.rs",
+                "pub fn zz() { unsafe {} }\n",
+            )],
+            expect: vec![Refuses("no-unsafe-code")],
+        },
+        Case {
+            name: "real: unsafe in the xtask",
+            mutations: vec![append("xtask/src/main.rs", "fn zz() { unsafe {} }\n")],
+            expect: vec![Refuses("no-unsafe-code")],
+        },
+        Case {
+            name: "real: unsafe in a test",
+            mutations: vec![append(
+                "crates/modules/todos/domain/src/todo/root_ops_test.rs",
+                "fn zz() { unsafe {} }\n",
+            )],
+            expect: vec![Refuses("no-unsafe-code")],
+        },
+        Case {
+            name: "real: database stops taking bytes, leaving its grant unused",
+            mutations: vec![Mutation::DropDependency {
+                crate_dir: "crates/database".to_owned(),
+                dependency: "bytes".to_owned(),
+            }],
+            expect: vec![Refuses("allowlist-slack")],
+        },
+        Case {
+            name: "real: the stock workspace has no slack",
+            mutations: vec![],
+            expect: vec![Allows("allowlist-slack"), DenyAllows],
+        },
+    ]
 }

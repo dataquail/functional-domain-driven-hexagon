@@ -7,8 +7,6 @@ publish = false
 
 [dependencies]
 kernel = { path = "../../../../crates/kernel" }
-cqrs-core = { path = "../../../../crates/libs/cqrs-core" }
-unit-of-work-core = { path = "../../../../crates/libs/unit-of-work-core" }
 
 [lints]
 workspace = true

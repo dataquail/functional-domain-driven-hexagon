@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::manifest::{CrateKind, Manifest};
+use crate::manifest::{CrateKind, Manifest, SlackConfig};
 use crate::pattern::{Captures, Pattern, render};
 use crate::rules;
 use crate::tree::SourceTree;
@@ -55,6 +55,16 @@ pub enum Mutation {
     StrayManifest {
         crate_dir: String,
     },
+    /// `content` appended to an existing file (a real-tree edge: one more `use` line).
+    AppendFile {
+        path: String,
+        content: String,
+    },
+    /// A dependency removed from a crate's Cargo.toml.
+    DropDependency {
+        crate_dir: String,
+        dependency: String,
+    },
     /// A crate whose root source is replaced by `content`.
     CrateRoot {
         crate_dir: String,
@@ -67,9 +77,29 @@ pub struct Cx<'a> {
     pub workspace: &'a Workspace,
     pub parsed: BTreeMap<&'a str, Result<syn::File, String>>,
     pub shared: &'a Shared,
+    /// `collect_paths` per (file, include_tests), computed once however many rules read it.
+    pub paths:
+        std::cell::RefCell<BTreeMap<(String, bool), std::rc::Rc<Vec<crate::syntax::PathRef>>>>,
 }
 
 impl Cx<'_> {
+    pub fn paths_of(
+        &self,
+        path: &str,
+        file: &syn::File,
+        include_tests: bool,
+    ) -> std::rc::Rc<Vec<crate::syntax::PathRef>> {
+        let key = (path.to_owned(), include_tests);
+        if let Some(found) = self.paths.borrow().get(&key) {
+            return std::rc::Rc::clone(found);
+        }
+        let found = std::rc::Rc::new(crate::syntax::collect_paths(file, path, include_tests));
+        self.paths
+            .borrow_mut()
+            .insert(key, std::rc::Rc::clone(&found));
+        found
+    }
+
     pub fn parsed(&self, path: &str) -> Option<&syn::File> {
         self.parsed
             .get(path)
@@ -155,6 +185,9 @@ pub trait Rule {
 pub struct Engine {
     pub shared: Shared,
     pub rules: Vec<Box<dyn Rule>>,
+    pub slack: Option<SlackConfig>,
+    /// The manifest line declaring each crate kind, for slack findings.
+    pub kind_lines: BTreeMap<String, usize>,
 }
 
 /// The workspace, or — when `cargo metadata` itself refuses (a member glob matching a folder with
@@ -184,7 +217,15 @@ impl Engine {
     /// reject its probe enforces nothing, so the engine refuses to load.
     pub fn load(text: &str) -> Result<Self, Vec<String>> {
         let manifest = Manifest::parse(text).map_err(|error| vec![error])?;
-        let engine = Self::compile(manifest)?;
+        let mut engine = Self::compile(manifest)?;
+        engine.kind_lines = text
+            .lines()
+            .enumerate()
+            .filter_map(|(index, line)| {
+                let id = line.strip_prefix("id = \"")?.strip_suffix('"')?;
+                Some((id.to_owned(), index + 1))
+            })
+            .collect();
         let failures = engine.self_check();
         if failures.is_empty() {
             Ok(engine)
@@ -221,7 +262,12 @@ impl Engine {
             }
         }
         if errors.is_empty() {
-            Ok(Self { shared, rules })
+            Ok(Self {
+                shared,
+                rules,
+                slack: manifest.slack.clone(),
+                kind_lines: BTreeMap::new(),
+            })
         } else {
             Err(errors)
         }
@@ -279,6 +325,7 @@ impl Engine {
             workspace,
             parsed,
             shared: &self.shared,
+            paths: std::cell::RefCell::default(),
         }
     }
 
@@ -329,6 +376,7 @@ impl Engine {
                     rename: None,
                     features: features.clone(),
                     default_features: true,
+                    optional: false,
                 };
                 workspace.crates.push(synthetic(crate_dir, vec![dep]));
             }
@@ -343,6 +391,7 @@ impl Engine {
                     rename: Some(format!("{}_alias", dependency.replace('-', "_"))),
                     features: Vec::new(),
                     default_features: true,
+                    optional: false,
                 };
                 workspace.crates.push(synthetic(crate_dir, vec![dep]));
             }
@@ -357,6 +406,10 @@ impl Engine {
             Mutation::StrayManifest { crate_dir } => {
                 tree.add_file(&format!("{crate_dir}/Cargo.toml"), "[package]\n");
             }
+            Mutation::AppendFile { path, content } => tree.add_file(path, content),
+            Mutation::DropDependency { crate_dir, .. } => {
+                workspace.crates.push(synthetic(crate_dir, Vec::new()));
+            }
             Mutation::CrateRoot { crate_dir, content } => {
                 let root = format!("{crate_dir}/src/lib.rs");
                 tree.add_file(&root, content);
@@ -366,5 +419,96 @@ impl Engine {
             }
         }
         (tree, workspace)
+    }
+}
+
+/// Whether `name` matches a crate-kind allowlist `template` under `captures`.
+pub fn entry_matches(template: &str, name: &str, captures: &Captures) -> bool {
+    render(template, captures)
+        .ok()
+        .and_then(|rendered| Pattern::path(&rendered).ok())
+        .is_some_and(|pattern| pattern.is_match(name))
+}
+
+impl Engine {
+    /// Allowlist entries no crate of their kind uses — each a grant nobody needs, which is how an
+    /// allowlist widens unnoticed. Kinds with no crate (a tier declared ahead of its first crate)
+    /// are vacant, not slack. Empty unless the count exceeds the manifest's `[slack] ceiling`.
+    pub fn slack(&self, workspace: &Workspace) -> Vec<Finding> {
+        let Some(config) = &self.slack else {
+            return Vec::new();
+        };
+        let mut findings = Vec::new();
+        for compiled in &self.shared.kinds {
+            let kind = &compiled.kind;
+            let members: Vec<(&CrateInfo, Captures)> = workspace
+                .crates
+                .iter()
+                .filter_map(|info| {
+                    let (owner, captures) = self.shared.kind_of(&info.dir)?;
+                    (owner.kind.id == kind.id).then_some((info, captures))
+                })
+                .collect();
+            if members.iter().all(|(info, _)| info.deps.is_empty()) {
+                continue;
+            }
+            let lists: [(&str, &Vec<String>, bool, bool); 4] = [
+                ("workspace", &kind.workspace, true, false),
+                ("external", &kind.external, false, false),
+                ("dev_workspace", &kind.dev_workspace, true, true),
+                ("dev_external", &kind.dev_external, false, true),
+            ];
+            for (list, entries, workspace_list, dev_list) in lists {
+                for entry in entries {
+                    let normal = if workspace_list {
+                        &kind.workspace
+                    } else {
+                        &kind.external
+                    };
+                    let used_by = |module: Option<&str>| {
+                        members.iter().any(|(info, captures)| {
+                            module.is_none_or(|module| {
+                                captures.get("module").map(String::as_str) == Some(module)
+                            }) && info.deps.iter().any(|dep| {
+                                dep.workspace == workspace_list
+                                    && (!dev_list || dep.kind == DepKind::Dev)
+                                    && entry_matches(entry, &dep.name, captures)
+                                    && !(dev_list
+                                        && normal
+                                            .iter()
+                                            .any(|n| entry_matches(n, &dep.name, captures)))
+                            })
+                        })
+                    };
+                    let mut report = |detail: String| {
+                        findings.push(Finding {
+                            file: "crates/architecture.toml".to_owned(),
+                            line: self.kind_lines.get(&kind.id).copied().unwrap_or(1),
+                            rule: "allowlist-slack".to_owned(),
+                            detail,
+                            message: config.message.clone(),
+                        });
+                    };
+                    if !used_by(None) {
+                        report(format!(
+                            "[{}] {list} grants `{entry}`, which no {} crate takes",
+                            kind.id, kind.id
+                        ));
+                    } else if !dev_list && let Some(modules) = kind.only.get(entry) {
+                        for module in modules.iter().filter(|module| !used_by(Some(module))) {
+                            report(format!(
+                                "[{}] only grants `{entry}` to `{module}`, whose crate does not take it",
+                                kind.id
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        if findings.len() > config.ceiling {
+            findings
+        } else {
+            Vec::new()
+        }
     }
 }

@@ -34,6 +34,15 @@ pub struct Manifest {
     pub sql: Vec<SqlRule>,
     #[serde(default)]
     pub grouped: Vec<GroupedRule>,
+    pub slack: Option<SlackConfig>,
+}
+
+/// Allowlist entries no crate of the kind uses (goodbones' conformance `slack`), held to a ceiling.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SlackConfig {
+    pub ceiling: usize,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -52,6 +61,12 @@ pub struct CrateKind {
     pub dev_workspace: Vec<String>,
     #[serde(default)]
     pub dev_external: Vec<String>,
+    /// An entry named here is granted only to the listed modules (the `{module}` capture).
+    #[serde(default)]
+    pub only: BTreeMap<String, Vec<String>>,
+    /// An entry named here must be an optional dependency, enabled only by the listed features.
+    #[serde(default)]
+    pub optional: BTreeMap<String, Vec<String>>,
     pub probe: CrateProbe,
 }
 
@@ -92,6 +107,8 @@ pub enum CrateCheckKind {
     NoRenamedWorkspaceDeps,
     LintsWorkspace,
     ForbidUnsafe,
+    /// The root Cargo.toml's `[workspace.lints.rust]` sets `unsafe_code = "forbid"`.
+    WorkspaceForbidsUnsafe,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -229,6 +246,8 @@ pub struct UsesRule {
 pub enum MembersCheck {
     BannedCalls,
     NoAsync,
+    /// Any `unsafe` token — block, fn, impl, trait, extern — in code, tests and macro bodies.
+    NoUnsafe,
 }
 
 #[derive(Debug, Clone, Deserialize)]

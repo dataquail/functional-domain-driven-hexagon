@@ -4,7 +4,6 @@ use super::Selector;
 use crate::engine::{Cx, Finding, Mutation, Rule};
 use crate::manifest::{Manifest, UsesRule};
 use crate::pattern::{Captures, Pattern, render};
-use crate::syntax::collect_paths;
 use crate::tree::is_test_file;
 
 pub fn compile(manifest: &Manifest, errors: &mut Vec<String>, rules: &mut Vec<Box<dyn Rule>>) {
@@ -12,6 +11,7 @@ pub fn compile(manifest: &Manifest, errors: &mut Vec<String>, rules: &mut Vec<Bo
         rules.push(Box::new(Uses {
             selector: Selector::new(&rule.id, &rule.from, &rule.from_not, errors),
             rule: rule.clone(),
+            compiled: std::sync::Mutex::default(),
         }));
     }
 }
@@ -21,15 +21,33 @@ pub fn compile(manifest: &Manifest, errors: &mut Vec<String>, rules: &mut Vec<Bo
 struct Uses {
     rule: UsesRule,
     selector: Selector,
+    /// Rendered template → compiled pattern; captures take a handful of values (one per module).
+    compiled: std::sync::Mutex<std::collections::BTreeMap<String, Pattern>>,
 }
 
-fn compile_all(templates: &[String], captures: &Captures) -> Result<Vec<Pattern>, String> {
-    templates
-        .iter()
-        .map(|template| {
-            render(template, captures).and_then(|rendered| Pattern::rust_path(&rendered))
-        })
-        .collect()
+impl Uses {
+    fn compile_all(
+        &self,
+        templates: &[String],
+        captures: &Captures,
+    ) -> Result<Vec<Pattern>, String> {
+        templates
+            .iter()
+            .map(|template| {
+                let rendered = render(template, captures)?;
+                let mut cache = self
+                    .compiled
+                    .lock()
+                    .map_err(|_| "the pattern cache is poisoned".to_owned())?;
+                if let Some(pattern) = cache.get(&rendered) {
+                    return Ok(pattern.clone());
+                }
+                let pattern = Pattern::rust_path(&rendered)?;
+                cache.insert(rendered, pattern.clone());
+                Ok(pattern)
+            })
+            .collect()
+    }
 }
 
 impl Uses {
@@ -59,9 +77,12 @@ impl Rule for Uses {
 
     fn check(&self, cx: &Cx<'_>, out: &mut Vec<Finding>) {
         for (path, file, captures) in self.selected(cx) {
-            let compiled = compile_all(&self.rule.deny, &captures).and_then(|deny| {
-                compile_all(&self.rule.allow, &captures).map(|allow| (deny, allow))
-            });
+            let compiled = self
+                .compile_all(&self.rule.deny, &captures)
+                .and_then(|deny| {
+                    self.compile_all(&self.rule.allow, &captures)
+                        .map(|allow| (deny, allow))
+                });
             let (deny, allow) = match compiled {
                 Ok(patterns) => patterns,
                 Err(error) => {
@@ -76,7 +97,7 @@ impl Rule for Uses {
                 }
             };
             let mut reported = BTreeSet::new();
-            for found in collect_paths(file, path, self.rule.include_tests) {
+            for found in cx.paths_of(path, file, self.rule.include_tests).iter() {
                 let denied = deny.iter().any(|pattern| pattern.is_match(&found.path));
                 let allowed = allow.iter().any(|pattern| pattern.is_match(&found.path));
                 if denied && !allowed && reported.insert((found.path.clone(), found.line)) {

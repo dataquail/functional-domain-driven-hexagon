@@ -13,6 +13,13 @@ fn engine() -> Engine {
     }
 }
 
+fn workspace_root() -> SourceTree {
+    tree(&[(
+        "Cargo.toml",
+        "[workspace]\nmembers = []\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n",
+    )])
+}
+
 fn tree(files: &[(&str, &str)]) -> SourceTree {
     let mut tree = SourceTree::default();
     for (path, content) in files {
@@ -47,6 +54,7 @@ fn module_crate(dir: &str, name: &str, deps: &[(&str, bool)]) -> CrateInfo {
                 rename: None,
                 features: Vec::new(),
                 default_features: true,
+                optional: false,
             })
             .collect(),
         roots: Vec::new(),
@@ -308,7 +316,7 @@ fn the_crate_graph_is_an_allowlist_with_own_module_captures() {
             ),
         ],
     };
-    let found = engine.check(&SourceTree::default(), &workspace);
+    let found = engine.check(&workspace_root(), &workspace);
     let details: Vec<&str> = found
         .iter()
         .map(|finding| finding.detail.as_str())
@@ -331,7 +339,7 @@ fn an_undeclared_crate_and_a_misnamed_package_are_reported() {
             module_crate("crates/modules/todos/domain", "todo-domain", &[]),
         ],
     };
-    let rules = rules_reported(&engine, &SourceTree::default(), &workspace);
+    let rules = rules_reported(&engine, &workspace_root(), &workspace);
     assert_eq!(rules, vec!["crate-kind-declared", "module-domain"]);
 }
 
@@ -440,4 +448,60 @@ fn events_owe_their_wire_test() {
         &Workspace::default(),
     );
     assert!(with.is_empty());
+}
+
+#[test]
+fn an_allowlist_entry_no_crate_takes_is_slack() {
+    let engine = engine();
+    let workspace = Workspace {
+        crates: vec![module_crate(
+            "crates/modules/todos/domain",
+            "todos-domain",
+            &[("kernel", true)],
+        )],
+    };
+    let slack: Vec<String> = engine
+        .slack(&workspace)
+        .into_iter()
+        .map(|finding| finding.detail)
+        .collect();
+    assert!(
+        slack.iter().any(|detail| detail.contains("grants `serde`")),
+        "{slack:?}"
+    );
+    assert!(
+        !slack
+            .iter()
+            .any(|detail| detail.contains("grants `kernel`")),
+        "{slack:?}"
+    );
+}
+
+#[test]
+fn an_only_entry_refuses_the_modules_it_does_not_name() {
+    let engine = engine();
+    let workspace = Workspace {
+        crates: vec![
+            module_crate(
+                "crates/modules/todos/domain",
+                "todos-domain",
+                &[("sha2", false)],
+            ),
+            module_crate(
+                "crates/modules/auth/domain",
+                "auth-domain",
+                &[("sha2", false)],
+            ),
+        ],
+    };
+    let found = engine.check_rule("module-domain", &workspace_root(), &workspace);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].file.contains("todos"));
+}
+
+#[test]
+fn unsafe_is_found_in_code_tests_and_macro_bodies_but_not_comments() {
+    use crate::syntax::unsafe_lines;
+    let text = "// unsafe\nfn a() { unsafe {} }\nmacro_rules! m { () => { unsafe { } } }\nconst S: &str = \"unsafe\";\n#[cfg(test)]\nmod t { unsafe fn b() {} }\n";
+    assert_eq!(unsafe_lines(text), vec![2, 3, 6]);
 }

@@ -45,6 +45,7 @@ fn arch(root: &Path, out: &mut impl Write) -> Result<bool, String> {
     let tree = SourceTree::load(root)?;
     let (workspace, metadata_failure) = engine::workspace_or_finding(root);
     let mut findings = engine.check(&tree, &workspace);
+    findings.extend(engine.slack(&workspace));
     findings.extend(metadata_failure);
     for finding in &findings {
         writeln!(out, "{finding}\n").map_err(|error| error.to_string())?;
@@ -66,6 +67,24 @@ fn arch(root: &Path, out: &mut impl Write) -> Result<bool, String> {
     }
 }
 
+/// What the parser reads from each file under `prefix`: every path it names, one per line as
+/// `file:line path` — write a new `[[uses]]` rule against this, not against memory.
+fn facts(prefix: &str, out: &mut impl Write) -> Result<bool, String> {
+    let root = repo_root();
+    let tree = SourceTree::load(&root)?;
+    for (path, text) in tree.rust_files() {
+        if !path.starts_with(prefix) {
+            continue;
+        }
+        let file = syn::parse_file(text).map_err(|error| format!("{path}: {error}"))?;
+        for found in syntax::collect_paths(&file, path, true) {
+            writeln!(out, "{path}:{} {}", found.line, found.path)
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(true)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut stderr = std::io::stderr();
@@ -78,10 +97,14 @@ fn main() -> ExitCode {
                 .map_or_else(repo_root, PathBuf::from);
             arch(&root, &mut stderr)
         }
+        Some("arch-facts") => facts(
+            args.get(1).map_or("crates/", String::as_str),
+            &mut std::io::stdout(),
+        ),
         Some("arch-probes") => load_engine(&repo_root())
             .and_then(|engine| probes::run(&engine, &repo_root(), &mut stderr)),
         other => Err(format!(
-            "unknown xtask {other:?}; expected one of: arch [--root DIR], arch-probes"
+            "unknown xtask {other:?}; expected one of: arch [--root DIR], arch-probes, arch-facts [PREFIX]"
         )),
     };
     match result {

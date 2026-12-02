@@ -18,6 +18,12 @@ const IGNORED_FILES: [&str; 1] = [".DS_Store"];
 impl SourceTree {
     pub fn load(root: &Path) -> Result<Self, String> {
         let mut tree = Self::default();
+        let workspace_manifest = root.join("Cargo.toml");
+        if workspace_manifest.exists() {
+            let content = std::fs::read_to_string(&workspace_manifest)
+                .map_err(|error| format!("{}: {error}", workspace_manifest.display()))?;
+            tree.add_file("Cargo.toml", &content);
+        }
         for walked in WALKED_ROOTS {
             let start = root.join(walked);
             if !start.exists() {
