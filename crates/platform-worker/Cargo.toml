@@ -1,0 +1,39 @@
+# SPIKE (ADR-0043, proposed): the server as a Cloudflare Worker via workers-rs. A workspace member
+# whose code and dependencies exist only on wasm32, so native builds see an empty crate; build
+# with `worker-build --release` from this folder.
+[package]
+name = "platform-worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+app = { path = "../app" }
+async-trait = "=0.1.92"
+axum = { version = "=0.8.9", default-features = false }
+cqrs = { path = "../libs/cqrs" }
+database = { path = "../database" }
+futures = "=0.3.34"
+http = "=1.6.0"
+http-body-util = "0.1"
+platform-infra = { path = "../platform-infra" }
+serde_json = "=1.0.154"
+tokio-postgres = { version = "=0.7.18", default-features = false, features = ["js"] }
+tower-service = "0.3"
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "registry", "std"] }
+worker = { version = "=0.9.0", features = ["http", "axum", "queue", "tokio-postgres"] }
+
+# Sources of time and randomness on wasm32-unknown-unknown: features only, unified into the
+# shared crates' own dependencies.
+getrandom_04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
+time = { version = "=0.3.55", features = ["wasm-bindgen"] }
+uuid = { version = "=1.29.3", features = ["js"] }

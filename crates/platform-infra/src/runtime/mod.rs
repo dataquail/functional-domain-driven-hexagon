@@ -10,7 +10,9 @@ mod system_crypto;
 
 pub use email_binding::{EmailBinding, EmailBindingMessage};
 pub use execution_context::ExecutionContext;
-pub use issuer_transport::{IssuerTransport, IssuerTransportError, ReqwestIssuerTransport};
+#[cfg(not(target_arch = "wasm32"))]
+pub use issuer_transport::ReqwestIssuerTransport;
+pub use issuer_transport::{IssuerTransport, IssuerTransportError};
 pub use system_clock::SystemClock;
 pub use system_crypto::SystemCrypto;
 
