@@ -5,6 +5,7 @@ use axum::extract::{FromRef, FromRequestParts};
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
 use contracts::http_errors::{ServiceUnavailable, Unauthorized};
+use cqrs::Defect;
 use kernel::ports::CurrentUser;
 use tracing::Instrument;
 
@@ -13,12 +14,28 @@ use crate::auth::credentials::{read_bearer, read_cookie};
 use crate::http::HttpFailure;
 
 /// Why a request is not authenticated. "The store is down" (503, retry) is kept apart from
-/// "your credential is bad" (401, sign in again), or a client would loop on re-auth.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// "your credential is bad" (401, sign in again), or a client would loop on re-auth. A lookup
+/// that dies is an empty 500, as any defect is.
+#[derive(Debug, Clone)]
 pub enum AuthFailure {
     Unauthorized,
     StoreUnavailable,
+    Defect(Defect),
 }
+
+/// Two defects are the same failure when they say the same thing.
+impl PartialEq for AuthFailure {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Unauthorized, Self::Unauthorized)
+            | (Self::StoreUnavailable, Self::StoreUnavailable) => true,
+            (Self::Defect(left), Self::Defect(right)) => left.to_string() == right.to_string(),
+            _ => false,
+        }
+    }
+}
+
+impl Eq for AuthFailure {}
 
 impl AuthFailure {
     pub fn into_http_failure(self) -> HttpFailure {
@@ -27,6 +44,7 @@ impl AuthFailure {
             Self::StoreUnavailable => HttpFailure::from_middleware(
                 &ServiceUnavailable::with_message("Auth store is unavailable"),
             ),
+            Self::Defect(defect) => HttpFailure::defect(defect),
         }
     }
 }

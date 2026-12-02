@@ -25,12 +25,12 @@ struct AuthCredentialResolver {
 }
 
 /// Every lookup failure is spelled out, so a new one is a compile error here rather than a
-/// silent 401; only an unreachable store is a 503.
+/// silent 401; only an unreachable store is a 503, and a defect stays a defect (an empty 500).
 fn store_or_reject<E>(failure: Failure<E>, unavailable: impl FnOnce(&E) -> bool) -> AuthFailure {
     match failure {
         Failure::Expected(error) if unavailable(&error) => AuthFailure::StoreUnavailable,
         Failure::Expected(_) => AuthFailure::Unauthorized,
-        Failure::Defect(_) => AuthFailure::StoreUnavailable,
+        Failure::Defect(defect) => AuthFailure::Defect(defect),
     }
 }
 

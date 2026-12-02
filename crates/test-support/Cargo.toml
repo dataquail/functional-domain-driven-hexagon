@@ -22,6 +22,7 @@ serde.workspace = true
 serde_json.workspace = true
 tower.workspace = true
 unit-of-work = { path = "../libs/unit-of-work", features = ["testing"] }
+time.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
