@@ -1,0 +1,26 @@
+[package]
+name = "todos-interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+authz = { path = "../../../libs/authz" }
+axum.workspace = true
+contracts = { path = "../../../contracts" }
+cqrs = { path = "../../../libs/cqrs" }
+kernel = { path = "../../../kernel", features = ["application"] }
+platform-infra = { path = "../../../platform-infra" }
+todos-application = { path = "../application" }
+todos-domain = { path = "../domain" }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+test-support = { path = "../../../test-support" }
+tokio.workspace = true
+uuid.workspace = true

@@ -4,6 +4,7 @@
 mod auth;
 mod organization;
 mod role;
+mod todos;
 mod user;
 mod wallet;
 
@@ -26,6 +27,7 @@ pub(crate) const APPLICATION_MODULES: &[ModuleEntry] = &[
     auth::ENTRY,
     organization::ENTRY,
     wallet::ENTRY,
+    todos::ENTRY,
 ];
 
 pub(crate) type Routes = fn(Router<AppState>) -> Result<Router<AppState>, UnknownEndpoint>;

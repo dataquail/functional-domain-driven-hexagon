@@ -1,0 +1,27 @@
+[package]
+name = "todos-module"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+authz = { path = "../../../libs/authz" }
+cqrs = { path = "../../../libs/cqrs" }
+database = { path = "../../../database" }
+kernel = { path = "../../../kernel", features = ["application"] }
+organization-module = { path = "../../organization/module" }
+platform-infra = { path = "../../../platform-infra" }
+role-module = { path = "../../role/module" }
+todos-application = { path = "../application" }
+todos-domain = { path = "../domain" }
+todos-infrastructure = { path = "../infrastructure" }
+todos-interface = { path = "../interface" }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+todos-application = { path = "../application", features = ["testing"] }
