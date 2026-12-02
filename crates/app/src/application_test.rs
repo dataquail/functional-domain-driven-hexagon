@@ -2,18 +2,22 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use database::{Config, Database};
-use platform_infra::config::Config as PlatformConfig;
 use pretty_assertions::assert_eq;
-use test_support::fakes::FakeAuthenticator;
+use test_support::fakes::{FakeAuthenticator, UnreachableIssuer};
 
-use crate::{Application, ApplicationEnvironment, build_application};
+use crate::{
+    Application, ApplicationAdapters, ApplicationEnvironment, Authentication, build_application,
+};
 
 fn application() -> Application {
     let database = Database::connect(&Config::new("postgres://localhost:1/unused_test")).unwrap();
     let environment = ApplicationEnvironment::new(
         database,
-        Arc::new(FakeAuthenticator::super_admin()),
-        PlatformConfig::for_tests(),
+        platform_infra::config::Config::for_tests(),
+        Authentication::Fixed(Arc::new(FakeAuthenticator::super_admin())),
+        ApplicationAdapters {
+            issuer_transport: Arc::new(UnreachableIssuer),
+        },
     );
     build_application(environment).unwrap()
 }
@@ -24,6 +28,7 @@ async fn the_command_bus_routes_every_modules_commands() {
         application().command_bus.tags(),
         BTreeSet::from([
             "AcceptInvitationCommand",
+            "ApproveDeviceGrantCommand",
             "CreateOrganizationCommand",
             "CreateUserCommand",
             "DeleteUserCommand",
@@ -31,14 +36,22 @@ async fn the_command_bus_routes_every_modules_commands() {
             "GrantRoleCommand",
             "InviteUserCommand",
             "LeaveOrganizationCommand",
+            "MintApiTokenCommand",
+            "PollDeviceGrantCommand",
             "RemoveMemberCommand",
             "ResendInvitationCommand",
             "RestoreOrganizationCommand",
+            "RevokeApiTokenCommand",
             "RevokeInvitationCommand",
             "RevokeOrganizationRoleCommand",
             "RevokeRoleCommand",
+            "RevokeSessionCommand",
             "SendInvitationEmailCommand",
+            "SignInCommand",
             "SoftDeleteOrganizationCommand",
+            "StartDeviceGrantCommand",
+            "TouchApiTokenCommand",
+            "TouchSessionCommand",
         ])
     );
 }
@@ -49,15 +62,19 @@ async fn the_query_bus_routes_no_role_policy_query() {
         application().query_bus.tags(),
         BTreeSet::from([
             "FindAllOrganizationsQuery",
+            "FindApiTokenByHashQuery",
+            "FindCurrentUserQuery",
             "FindMembershipQuery",
             "FindMyOrganizationsQuery",
             "FindOrganizationByIdQuery",
             "FindOrganizationMembershipsQuery",
             "FindPendingInvitationsQuery",
+            "FindSessionQuery",
             "FindUserIdByEmailQuery",
             "FindUserOrganizationRolesQuery",
             "FindUsersByIdsQuery",
-            "FindUsersQuery"
+            "FindUsersQuery",
+            "ListMyApiTokensQuery",
         ])
     );
 }

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use cqrs::{BusOptions, CommandBus, EventSpanAttributes, QueryBus, WiringError};
+use cqrs::{BusOptions, CommandBus, DuplicateSubscriptionName, EventSpanAttributes, QueryBus, WiringError};
 use database::Database;
 use kernel::ports::{AppAuthz, Clock, Crypto, HasPermissions, Mailer};
 use platform_infra::auth::Authenticator;
@@ -9,42 +9,60 @@ use platform_infra::config::Config;
 use platform_infra::cqrs_runtime::{CqrsRuntime, CqrsRuntimeOptions, EventQueue};
 use platform_infra::email::LogMailer;
 use platform_infra::http::{UnknownEndpoint, api_router};
-use platform_infra::runtime::{SystemClock, SystemCrypto};
+use platform_infra::runtime::{ExecutionContext, IssuerTransport, SystemClock, SystemCrypto};
 
+use crate::authentication::live_authenticator;
 use crate::modules::{APPLICATION_MODULES, ModuleParts, Modules};
 use crate::state::AppState;
 
-/// The third-party seams a composition root picks (the billing gateway joins here). None yet.
-#[derive(Default)]
-pub struct ApplicationAdapters {}
+/// The third-party seams a composition root picks (the billing gateway joins here).
+pub struct ApplicationAdapters {
+    /// How the OIDC client reaches the identity issuer.
+    pub issuer_transport: Arc<dyn IssuerTransport>,
+}
 
-/// What differs between composition roots: the database, how a caller is authenticated, the
-/// configuration, the clock and randomness, how mail leaves, where relayed events go, and the
-/// third-party adapters.
+/// How a request's caller is resolved.
+pub enum Authentication {
+    /// The session cookie or a bearer token, resolved by the auth module.
+    Live,
+    /// Every request as one caller (a test's `FakeAuthenticator`).
+    Fixed(Arc<dyn Authenticator>),
+}
+
+/// What differs between composition roots: the database, the configuration, how a caller is
+/// authenticated, the clock and randomness, how mail leaves, where relayed events go and where
+/// background work runs, and the third-party adapters.
 pub struct ApplicationEnvironment {
     pub database: Database,
-    pub authenticator: Arc<dyn Authenticator>,
     /// Read by each module's file in `modules/`, which hands its module plain values.
     pub config: Config,
-    pub mailer: Arc<dyn Mailer>,
+    pub authentication: Authentication,
     pub clock: Arc<dyn Clock>,
     pub crypto: Arc<dyn Crypto>,
+    pub mailer: Arc<dyn Mailer>,
     pub queue: EventQueue,
+    pub execution_context: ExecutionContext,
     pub adapters: ApplicationAdapters,
 }
 
 impl ApplicationEnvironment {
     /// The system clock and randomness, mail written to the log, events delivered in process.
-    pub fn new(database: Database, authenticator: Arc<dyn Authenticator>, config: Config) -> Self {
+    pub fn new(
+        database: Database,
+        config: Config,
+        authentication: Authentication,
+        adapters: ApplicationAdapters,
+    ) -> Self {
         Self {
             database,
-            authenticator,
             config,
-            mailer: Arc::new(LogMailer),
+            authentication,
             clock: Arc::new(SystemClock),
             crypto: Arc::new(SystemCrypto),
+            mailer: Arc::new(LogMailer),
             queue: EventQueue::InProcess,
-            adapters: ApplicationAdapters::default(),
+            execution_context: ExecutionContext::new(),
+            adapters,
         }
     }
 }
@@ -54,6 +72,7 @@ pub struct Application {
     pub command_bus: CommandBus,
     pub query_bus: QueryBus,
     pub runtime: CqrsRuntime,
+    pub execution_context: ExecutionContext,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -64,6 +83,8 @@ pub enum AssemblyError {
     Endpoint(#[from] UnknownEndpoint),
     #[error("{0}")]
     Policies(String),
+    #[error(transparent)]
+    Subscription(#[from] DuplicateSubscriptionName),
 }
 
 fn event_span_attributes() -> EventSpanAttributes {
@@ -110,12 +131,13 @@ pub fn build_application(
         Arc::clone(&environment.clock),
         Arc::clone(&environment.crypto),
         &environment.config,
+        Arc::clone(&environment.adapters.issuer_transport),
         Arc::clone(&environment.mailer),
     );
-    let mut parts: Vec<ModuleParts> = APPLICATION_MODULES
+    let mut parts = APPLICATION_MODULES
         .iter()
         .map(|module| (module.assemble)(&modules))
-        .collect();
+        .collect::<Result<Vec<ModuleParts>, AssemblyError>>()?;
 
     let command_options = parts
         .iter()
@@ -129,6 +151,10 @@ pub fn build_application(
         .iter()
         .filter_map(|part| part.routes)
         .try_fold(Router::new(), |router, routes| routes(router))?;
+    let routes = parts
+        .iter_mut()
+        .filter_map(|part| part.http.take())
+        .try_fold(routes, |router, mount| mount(router))?;
     let permissions = permissions(&mut parts)?;
     let (command_tables, query_tables): (Vec<_>, Vec<_>) = parts
         .into_iter()
@@ -137,10 +163,19 @@ pub fn build_application(
     let command_bus = runtime.command_bus(command_tables.into_iter().flatten(), command_options)?;
     let query_bus = runtime.query_bus(query_tables.into_iter().flatten(), query_options)?;
 
+    let authenticator = match environment.authentication {
+        Authentication::Live => live_authenticator(
+            &environment.config,
+            &command_bus,
+            &query_bus,
+            &environment.execution_context,
+        ),
+        Authentication::Fixed(authenticator) => authenticator,
+    };
     let state = AppState {
         command_bus: command_bus.clone(),
         query_bus: query_bus.clone(),
-        authenticator: Arc::clone(&environment.authenticator),
+        authenticator,
         permissions,
     };
 
@@ -149,5 +184,6 @@ pub fn build_application(
         command_bus,
         query_bus,
         runtime,
+        execution_context: environment.execution_context,
     })
 }

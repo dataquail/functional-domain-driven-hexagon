@@ -7,6 +7,7 @@ use user_module::platform::{
 };
 
 use super::{ModuleEntry, ModuleParts, Modules};
+use crate::application::AssemblyError;
 
 pub(crate) fn user(modules: &Modules<'_>) -> Rc<UserModule> {
     modules.get_or_build(|modules| {
@@ -26,16 +27,16 @@ fn declare_queries(options: BusOptions<Read>) -> BusOptions<Read> {
     options.declared_in::<UserQueryGroup>()
 }
 
-fn assemble(modules: &Modules<'_>) -> ModuleParts {
+fn assemble(modules: &Modules<'_>) -> Result<ModuleParts, AssemblyError> {
     let user = user(modules);
-    ModuleParts {
+    Ok(ModuleParts {
         command_tables: vec![user.commands.table()],
         query_tables: vec![user.queries.table()],
         declare_commands: Some(declare_commands),
         declare_queries: Some(declare_queries),
         routes: Some(user_routes),
         ..ModuleParts::default()
-    }
+    })
 }
 
 pub(crate) const ENTRY: ModuleEntry = ModuleEntry {

@@ -3,13 +3,16 @@
 
 use std::sync::Arc;
 
-use app::{Application, ApplicationEnvironment, build_application};
+use app::{
+    Application, ApplicationAdapters, ApplicationEnvironment, Authentication, build_application,
+};
 use cqrs::{CommandBus, QueryBus};
 use database::Database;
 use platform_infra::config::Config;
 use platform_infra::testing::{FakeAuthenticator, MEMBER_CALLER_ID, SUPER_ADMIN_CALLER_ID};
 
 use crate::client::ApiClient;
+use crate::fakes::UnreachableIssuer;
 use crate::integration::integration_database;
 
 /// Who every request is authenticated as.
@@ -26,6 +29,7 @@ pub struct ServerSuite {
     tables: &'static [&'static str],
     caller: TestCaller,
     seed_callers: bool,
+    live_authentication: bool,
 }
 
 impl ServerSuite {
@@ -35,6 +39,7 @@ impl ServerSuite {
             tables,
             caller: TestCaller::SuperAdmin,
             seed_callers: false,
+            live_authentication: false,
         }
     }
 
@@ -55,6 +60,15 @@ impl ServerSuite {
         }
     }
 
+    /// The production authenticator (bearer token, then session cookie) instead of a fixed
+    /// caller, for the tests of authentication itself. The config is `Config::for_tests`.
+    pub const fn with_live_authentication(self) -> Self {
+        Self {
+            live_authentication: true,
+            ..self
+        }
+    }
+
     /// A server over freshly emptied tables. It is built per test: a pool is bound to the runtime
     /// of the `#[tokio::test]` that opened it, and assembly itself is in-memory and cheap.
     #[expect(
@@ -66,14 +80,22 @@ impl ServerSuite {
         if self.seed_callers {
             seed_callers(&database).await;
         }
-        let authenticator = match self.caller {
-            TestCaller::SuperAdmin => FakeAuthenticator::super_admin(),
-            TestCaller::Member => FakeAuthenticator::member(),
+        let authentication = match (self.live_authentication, self.caller) {
+            (true, _) => Authentication::Live,
+            (false, TestCaller::SuperAdmin) => {
+                Authentication::Fixed(Arc::new(FakeAuthenticator::super_admin()))
+            }
+            (false, TestCaller::Member) => {
+                Authentication::Fixed(Arc::new(FakeAuthenticator::member()))
+            }
         };
         let environment = ApplicationEnvironment::new(
             database.clone(),
-            Arc::new(authenticator),
             Config::for_tests(),
+            authentication,
+            ApplicationAdapters {
+                issuer_transport: Arc::new(UnreachableIssuer),
+            },
         );
         let application = match build_application(environment) {
             Ok(application) => application,
@@ -102,6 +124,11 @@ impl TestServer {
     /// The app-wide query bus, for reading back through production paths.
     pub fn query_bus(&self) -> &QueryBus {
         &self.application.query_bus
+    }
+
+    /// Waits for the background work requests scheduled (the sliding-TTL touches).
+    pub async fn drain(&self) {
+        self.application.execution_context.drain().await;
     }
 }
 

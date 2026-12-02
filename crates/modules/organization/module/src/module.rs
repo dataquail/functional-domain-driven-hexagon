@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use authz::{BoxResolver, PolicyContribution};
-use cqrs::Dispatcher;
+use cqrs::{Dispatcher, DuplicateSubscriptionName};
 use kernel::ports::{AppAuthz, Clock, Crypto, Mailer};
 use organization_application::commands::OrganizationCommandGroup;
 use organization_application::policies::policies::{OrganizationResource, organization_policies};
@@ -42,17 +42,14 @@ pub struct OrganizationModule {
 }
 
 impl OrganizationModule {
-    #[expect(
-        clippy::panic,
-        reason = "the subscription name is a constant and the module is built once per runtime, \
-                  so a duplicate is a wiring defect"
-    )]
+    /// Refuses a runtime whose event bus already carries this module's subscription: the module
+    /// was built twice on it.
     pub fn new(
         runtime: &CqrsRuntime,
         role: &RoleModule,
         user: &UserModule,
         environment: OrganizationEnvironment,
-    ) -> Self {
+    ) -> Result<Self, DuplicateSubscriptionName> {
         let database = runtime.database();
         let platform_roles: Arc<dyn PlatformRoles> =
             Arc::new(PlatformRolesLive::from_role_queries(&role.queries));
@@ -76,14 +73,12 @@ impl OrganizationModule {
             users_lookup: Arc::new(UsersLookupLive::from_user_queries(&user.queries)),
             clock: environment.clock,
         });
-        if let Err(duplicate) = subscribe_invitation_event_adapter(runtime.event_bus(), &commands) {
-            panic!("the organization module was subscribed twice: {duplicate}");
-        }
-        Self {
+        subscribe_invitation_event_adapter(runtime.event_bus(), &commands)?;
+        Ok(Self {
             commands,
             queries,
             platform_roles,
-        }
+        })
     }
 
     /// The checks behind the `organization` and `organizationCollection` resources.

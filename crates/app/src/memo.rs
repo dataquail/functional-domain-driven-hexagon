@@ -7,6 +7,7 @@ use std::sync::Arc;
 use kernel::ports::{Clock, Crypto, Mailer};
 use platform_infra::config::Config;
 use platform_infra::cqrs_runtime::CqrsRuntime;
+use platform_infra::runtime::IssuerTransport;
 
 /// Builds each module at most once, however many modules reach it (`Layer` memoization). A
 /// module's constructor may ask for the modules it reaches; Cargo's crate graph keeps that
@@ -15,8 +16,8 @@ pub(crate) struct Modules<'a> {
     pub runtime: &'a CqrsRuntime,
     pub clock: Arc<dyn Clock>,
     pub crypto: Arc<dyn Crypto>,
-    /// The whole environment; a module's file reads the fields it needs and passes plain values.
     pub config: &'a Config,
+    pub issuer_transport: Arc<dyn IssuerTransport>,
     pub mailer: Arc<dyn Mailer>,
     built: RefCell<HashMap<TypeId, Rc<dyn Any>>>,
 }
@@ -27,6 +28,7 @@ impl<'a> Modules<'a> {
         clock: Arc<dyn Clock>,
         crypto: Arc<dyn Crypto>,
         config: &'a Config,
+        issuer_transport: Arc<dyn IssuerTransport>,
         mailer: Arc<dyn Mailer>,
     ) -> Self {
         Self {
@@ -34,6 +36,7 @@ impl<'a> Modules<'a> {
             clock,
             crypto,
             config,
+            issuer_transport,
             mailer,
             built: RefCell::new(HashMap::new()),
         }

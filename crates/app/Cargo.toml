@@ -10,6 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+auth-module = { path = "../modules/auth/module" }
 authz = { path = "../libs/authz" }
 axum.workspace = true
 cqrs = { path = "../libs/cqrs" }

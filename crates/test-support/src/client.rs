@@ -4,12 +4,20 @@
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::http::{Method, Request, StatusCode, header};
+use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use contracts::TaggedApiError;
 use contracts::endpoints::{self, Endpoint};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tower::ServiceExt;
+
+/// A whole response: status, headers and body.
+#[derive(Debug, Clone)]
+pub struct RawResponse {
+    pub status: u16,
+    pub headers: HeaderMap,
+    pub body: String,
+}
 
 /// A response that was not a success: its status and raw body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +55,7 @@ impl ApiClient {
             label: format!("{group}.{name}"),
             path: Vec::new(),
             query: Vec::new(),
+            headers: Vec::new(),
             payload: None,
         }
     }
@@ -58,6 +67,7 @@ pub struct ApiRequest {
     label: String,
     path: Vec<(String, String)>,
     query: Vec<(String, String)>,
+    headers: Vec<(String, String)>,
     payload: Option<String>,
 }
 
@@ -94,6 +104,12 @@ fn scalar(value: &serde_json::Value) -> String {
     reason = "a request the test cannot build is a broken test, not a result"
 )]
 impl ApiRequest {
+    /// A request header, such as the `Cookie` or `Authorization` a browser or CLI sends.
+    pub fn header(mut self, name: &str, value: impl Into<String>) -> Self {
+        self.headers.push((name.to_owned(), value.into()));
+        self
+    }
+
     pub fn path(mut self, key: &str, value: impl ToString) -> Self {
         self.path.push((key.to_owned(), value.to_string()));
         self
@@ -147,12 +163,21 @@ impl ApiRequest {
 
     /// The raw response: status and body.
     pub async fn send_raw(self) -> (u16, String) {
+        let response = self.send_response().await;
+        (response.status, response.body)
+    }
+
+    /// The whole response, headers included.
+    pub async fn send_response(self) -> RawResponse {
         let Some(endpoint) = self.endpoint else {
             panic!("{}: no such endpoint in the contracts", self.label);
         };
         let mut request = Request::builder()
             .method(method(endpoint.method))
             .uri(self.uri(endpoint));
+        for (name, value) in &self.headers {
+            request = request.header(name, value);
+        }
         let body = match self.payload {
             Some(json) => {
                 request = request.header(header::CONTENT_TYPE, "application/json");
@@ -169,14 +194,16 @@ impl ApiRequest {
             Err(infallible) => match infallible {},
         };
         let status = response.status();
+        let headers = response.headers().clone();
         let bytes = match to_bytes(response.into_body(), usize::MAX).await {
             Ok(bytes) => bytes,
             Err(error) => panic!("{}: the body did not arrive: {error}", self.label),
         };
-        (
-            status.as_u16(),
-            String::from_utf8_lossy(&bytes).into_owned(),
-        )
+        RawResponse {
+            status: status.as_u16(),
+            headers,
+            body: String::from_utf8_lossy(&bytes).into_owned(),
+        }
     }
 
     /// The decoded success body, or the error response.

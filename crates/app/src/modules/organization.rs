@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use axum::Router;
-use cqrs::{BusOptions, Read, Write};
+use cqrs::{BusOptions, DuplicateSubscriptionName, Read, Write};
 use organization_module::module::OrganizationEnvironment;
 use organization_module::platform::{
     OrganizationCommandGroup, OrganizationModule, OrganizationQueryGroup, OrganizationResource,
@@ -13,9 +13,13 @@ use platform_infra::http::UnknownEndpoint;
 use super::role::role;
 use super::user::user;
 use super::{ModuleEntry, ModuleParts, Modules, resolver};
+use crate::application::AssemblyError;
 use crate::state::AppState;
 
-pub(crate) fn organization(modules: &Modules<'_>) -> Rc<OrganizationModule> {
+/// Memoized as a `Result`, so a module that cannot be built fails assembly once, wherever asked.
+pub(crate) fn organization(
+    modules: &Modules<'_>,
+) -> Rc<Result<OrganizationModule, DuplicateSubscriptionName>> {
     modules.get_or_build(|modules| {
         OrganizationModule::new(
             modules.runtime,
@@ -44,9 +48,10 @@ fn routes(router: Router<AppState>) -> Result<Router<AppState>, UnknownEndpoint>
     cli_organization_routes(organization_routes(router)?)
 }
 
-fn assemble(modules: &Modules<'_>) -> ModuleParts {
-    let organization = organization(modules);
-    ModuleParts {
+fn assemble(modules: &Modules<'_>) -> Result<ModuleParts, AssemblyError> {
+    let built = organization(modules);
+    let organization = built.as_ref().as_ref().map_err(Clone::clone)?;
+    Ok(ModuleParts {
         command_tables: vec![organization.commands.table()],
         query_tables: vec![organization.queries.table()],
         declare_commands: Some(declare_commands),
@@ -54,7 +59,8 @@ fn assemble(modules: &Modules<'_>) -> ModuleParts {
         routes: Some(routes),
         policies: vec![organization.policies()],
         resolvers: vec![resolver::<OrganizationResource>(organization.resolver())],
-    }
+        ..ModuleParts::default()
+    })
 }
 
 pub(crate) const ENTRY: ModuleEntry = ModuleEntry {
