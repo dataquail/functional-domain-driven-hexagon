@@ -57,6 +57,7 @@ impl ApiClient {
             query: Vec::new(),
             headers: Vec::new(),
             payload: None,
+            raw_body: None,
         }
     }
 }
@@ -69,6 +70,7 @@ pub struct ApiRequest {
     query: Vec<(String, String)>,
     headers: Vec<(String, String)>,
     payload: Option<String>,
+    raw_body: Option<String>,
 }
 
 fn method(method: endpoints::Method) -> Method {
@@ -137,6 +139,12 @@ impl ApiRequest {
         self
     }
 
+    /// A body sent as is, with no content type: what a webhook sender posts for a signature check.
+    pub fn raw_body(mut self, body: impl Into<String>) -> Self {
+        self.raw_body = Some(body.into());
+        self
+    }
+
     fn uri(&self, endpoint: &Endpoint) -> String {
         let path = endpoint
             .path
@@ -183,7 +191,7 @@ impl ApiRequest {
                 request = request.header(header::CONTENT_TYPE, "application/json");
                 Body::from(json)
             }
-            None => Body::empty(),
+            None => self.raw_body.map_or_else(Body::empty, Body::from),
         };
         let request = match request.body(body) {
             Ok(request) => request,

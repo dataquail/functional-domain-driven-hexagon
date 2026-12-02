@@ -40,7 +40,7 @@ pub(crate) fn auth(modules: &Modules<'_>) -> Rc<AuthModule> {
             AuthReaches {
                 role: &role(modules),
                 user: &user(modules),
-                issuer_transport: Arc::clone(&modules.issuer_transport),
+                issuer_transport: Arc::clone(&modules.adapters.issuer_transport),
             },
             settings(modules.config),
         )

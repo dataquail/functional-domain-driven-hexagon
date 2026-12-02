@@ -1,0 +1,28 @@
+[package]
+name = "billing-module"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+authz = { path = "../../../libs/authz" }
+billing-application = { path = "../application" }
+billing-domain = { path = "../domain" }
+billing-infrastructure = { path = "../infrastructure" }
+billing-interface = { path = "../interface" }
+cqrs = { path = "../../../libs/cqrs" }
+database = { path = "../../../database" }
+kernel = { path = "../../../kernel", features = ["application"] }
+organization-module = { path = "../../organization/module" }
+platform-infra = { path = "../../../platform-infra" }
+role-module = { path = "../../role/module" }
+unit-of-work = { path = "../../../libs/unit-of-work" }
+
+[dev-dependencies]
+billing-application = { path = "../application", features = ["testing"] }
+pretty_assertions.workspace = true

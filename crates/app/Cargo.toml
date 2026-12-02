@@ -14,6 +14,7 @@ async-trait.workspace = true
 auth-module = { path = "../modules/auth/module" }
 authz = { path = "../libs/authz" }
 axum.workspace = true
+billing-module = { path = "../modules/billing/module" }
 cqrs = { path = "../libs/cqrs" }
 database = { path = "../database" }
 kernel = { path = "../kernel", features = ["application"] }

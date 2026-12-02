@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use axum::Router;
+use billing_module::platform::BillingGateway;
 use cqrs::{
     BusOptions, CommandBus, DuplicateSubscriptionName, EventSpanAttributes, QueryBus, WiringError,
 };
@@ -17,10 +18,12 @@ use crate::authentication::live_authenticator;
 use crate::modules::{APPLICATION_MODULES, ModuleParts, Modules};
 use crate::state::AppState;
 
-/// The third-party seams a composition root picks (the billing gateway joins here).
+/// The third-party seams a composition root picks.
 pub struct ApplicationAdapters {
     /// How the OIDC client reaches the identity issuer.
     pub issuer_transport: Arc<dyn IssuerTransport>,
+    /// How billing reaches Stripe: the live gateway in production, the fake under test.
+    pub billing_gateway: Arc<dyn BillingGateway>,
 }
 
 /// How a request's caller is resolved.
@@ -133,7 +136,7 @@ pub fn build_application(
         Arc::clone(&environment.clock),
         Arc::clone(&environment.crypto),
         &environment.config,
-        Arc::clone(&environment.adapters.issuer_transport),
+        &environment.adapters,
         Arc::clone(&environment.mailer),
     );
     let mut parts = APPLICATION_MODULES

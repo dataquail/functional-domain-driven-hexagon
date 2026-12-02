@@ -2,6 +2,7 @@
 //! for any module it reaches) and what it contributes to the buses and the router.
 
 mod auth;
+mod billing;
 mod organization;
 mod role;
 mod user;
@@ -19,8 +20,13 @@ pub(crate) use crate::memo::Modules;
 use crate::state::AppState;
 
 /// Every module of the application. Adding one is a line here, a `mod` line above and its file.
-pub(crate) const APPLICATION_MODULES: &[ModuleEntry] =
-    &[role::ENTRY, user::ENTRY, auth::ENTRY, organization::ENTRY];
+pub(crate) const APPLICATION_MODULES: &[ModuleEntry] = &[
+    role::ENTRY,
+    user::ENTRY,
+    auth::ENTRY,
+    organization::ENTRY,
+    billing::ENTRY,
+];
 
 pub(crate) type Routes = fn(Router<AppState>) -> Result<Router<AppState>, UnknownEndpoint>;
 

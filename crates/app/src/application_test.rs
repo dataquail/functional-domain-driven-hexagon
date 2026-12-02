@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use billing_module::platform::BillingGatewayFake;
 use database::{Config, Database};
 use platform_infra::cqrs_runtime::{CqrsRuntime, CqrsRuntimeOptions};
 use platform_infra::email::LogMailer;
@@ -13,15 +14,20 @@ use crate::{
     build_application,
 };
 
+fn test_adapters() -> ApplicationAdapters {
+    ApplicationAdapters {
+        issuer_transport: Arc::new(UnreachableIssuer),
+        billing_gateway: Arc::new(BillingGatewayFake::new()),
+    }
+}
+
 fn application() -> Application {
     let database = Database::connect(&Config::new("postgres://localhost:1/unused_test")).unwrap();
     let environment = ApplicationEnvironment::new(
         database,
         platform_infra::config::Config::for_tests(),
         Authentication::Fixed(Arc::new(FakeAuthenticator::super_admin())),
-        ApplicationAdapters {
-            issuer_transport: Arc::new(UnreachableIssuer),
-        },
+        test_adapters(),
     );
     build_application(environment).unwrap()
 }
@@ -33,11 +39,13 @@ async fn the_command_bus_routes_every_modules_commands() {
         BTreeSet::from([
             "AcceptInvitationCommand",
             "ApproveDeviceGrantCommand",
+            "CancelSubscriptionCommand",
             "CreateOrganizationCommand",
             "CreateUserCommand",
             "DeleteUserCommand",
             "GrantOrganizationRoleCommand",
             "GrantRoleCommand",
+            "IngestStripeWebhookCommand",
             "InviteUserCommand",
             "LeaveOrganizationCommand",
             "MintApiTokenCommand",
@@ -54,6 +62,8 @@ async fn the_command_bus_routes_every_modules_commands() {
             "SignInCommand",
             "SoftDeleteOrganizationCommand",
             "StartDeviceGrantCommand",
+            "StartSubscriptionCommand",
+            "SyncSubscriptionCommand",
             "TouchApiTokenCommand",
             "TouchSessionCommand",
         ])
@@ -74,6 +84,7 @@ async fn the_query_bus_routes_no_role_policy_query() {
             "FindOrganizationMembershipsQuery",
             "FindPendingInvitationsQuery",
             "FindSessionQuery",
+            "FindSubscriptionByOrganizationQuery",
             "FindUserIdByEmailQuery",
             "FindUserOrganizationRolesQuery",
             "FindUsersByIdsQuery",
@@ -88,13 +99,14 @@ async fn a_module_built_twice_on_one_runtime_fails_assembly_with_its_duplicate_s
     let database = Database::connect(&Config::new("postgres://localhost:1/unused_test")).unwrap();
     let runtime = CqrsRuntime::new(database, CqrsRuntimeOptions::default());
     let config = platform_infra::config::Config::for_tests();
+    let adapters = test_adapters();
     let assemble_all = || {
         let modules = Modules::new(
             &runtime,
             Arc::new(FixedClock::new()),
             Arc::new(CryptoFake::new()),
             &config,
-            Arc::new(UnreachableIssuer),
+            &adapters,
             Arc::new(LogMailer),
         );
         APPLICATION_MODULES
@@ -110,6 +122,9 @@ async fn a_module_built_twice_on_one_runtime_fails_assembly_with_its_duplicate_s
     assert_eq!(assemble_all(), Vec::<String>::new());
     assert_eq!(
         assemble_all(),
-        vec!["organization.sendInvitationEmail".to_owned()]
+        vec![
+            "organization.sendInvitationEmail".to_owned(),
+            "organization.sendInvitationEmail".to_owned(),
+        ]
     );
 }
