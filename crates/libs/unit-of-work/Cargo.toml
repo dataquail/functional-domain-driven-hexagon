@@ -8,3 +8,21 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+testing = ["cqrs/testing"]
+
+[dependencies]
+async-trait.workspace = true
+cqrs = { path = "../cqrs" }
+futures.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+cqrs = { path = "../cqrs", features = ["testing"] }
+pretty_assertions.workspace = true
+serde_json.workspace = true
