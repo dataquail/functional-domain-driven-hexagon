@@ -779,6 +779,16 @@ An aggregate's root_ops.rs owns its invariants, so it owes root_ops_test.rs besi
 probe = { path = "crates/modules/todos/domain/src/zz_probe/root_ops.rs" }
 
 [[requires]]
+id = "events-test"
+files = ["crates/modules/{module}/domain/src/**/events.rs"]
+requires = ["{dir}/events_test.rs"]
+message = """
+An event's JSON is a durable contract: an after-commit subscription stores it in \
+platform.event_outbox and a later deploy decodes it. events.rs owes events_test.rs beside it, \
+round-tripping every event against the TypeScript payload shape (`_tag` plus camelCase fields)."""
+probe = { path = "crates/modules/todos/domain/src/zz_probe/events.rs" }
+
+[[requires]]
 id = "specification-test"
 files = ["crates/modules/{module}/domain/src/**/specification.rs"]
 requires = ["{dir}/specification_test.rs"]
@@ -1236,3 +1246,16 @@ A module's SQL addresses only the Postgres schema it owns (ADR-0020), schema-qua
 interface/events adapter or a ports::acl port, never a cross-schema query. A string is read as \
 SQL when it starts with SELECT/INSERT/UPDATE/DELETE/WITH."""
 probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "pub const Q: &str = \"SELECT * FROM \\\"user\\\".users\";\n" }
+
+# ─── messages: every declared message is routed (the TS cqrs-runtime "belongs to a group" test) ─
+
+[[grouped]]
+id = "messages-belong-to-a-group"
+messages = ["crates/modules/{module}/application/src/{side}/**"]
+group = "crates/modules/{module}/application/src/{side}/mod.rs"
+message = """
+A command or query that implements Message but is missing from its module's command_group! / \
+query_group! compiles, yet no bus routes it, boot completeness never sees it and its \
+serializability check is never run. Name it in the group macro in commands/mod.rs or \
+queries/mod.rs (a policy-query too: its group is what a peer's subset is cut from)."""
+probe = { path = "crates/modules/todos/application/src/commands/zz_probe/command.rs", source = "pub struct ZzProbeCommand;\nimpl cqrs::Message for ZzProbeCommand {}\n" }

@@ -110,7 +110,7 @@ ids. Crate roots include integration-test targets, so `crates/contracts/tests/go
 | `members` (repository vocabulary)                                                            | `[[surface]] trait-methods` (`repository-vocabulary`)                                                                                                                                                                                                                                          |
 | `members` / clippy-level bans in domain                                                      | `[[members]]` (2): `domain-no-panics` (unwrap/expect/panic!/… outside tests, unsuppressible), `domain-is-synchronous`; plus `domain-no-ambient-io` in `[[uses]]`                                                                                                                               |
 | `structure` layout (`children`, deny-by-default, container folders)                          | `[[folder]]` (39): closed file kinds and subfolders per folder, most literal pattern wins                                                                                                                                                                                                      |
-| `structure` parity (`requires`, `requiresNot`)                                               | `[[requires]]` (17): PLAN's table, login/logout exemption with a header-comment token, port → adapter trios, every test has a subject                                                                                                                                                          |
+| `structure` parity (`requires`, `requiresNot`)                                               | `[[requires]]` (18): PLAN's table, login/logout exemption with a header-comment token, port → adapter trios, every test has a subject                                                                                                                                                          |
 | `structure` naming (`name: kebab-case`, `like: {subdomain}`)                                 | `[[naming]]` (2): snake_case folders/files; `todo/root.rs` declares `TodoRoot`                                                                                                                                                                                                                 |
 | `surface` (one `*Handler`, peer-surface naming, ports declare no value, platform re-exports) | `[[surface]]` (5): one `pub fn {concept}_handler`, exports declare only `pub mod {module}_access_*`, ports declare traits/types only, `platform.rs` only re-exports                                                                                                                            |
 | `graph` cycles                                                                               | Cargo refuses crate cycles; module cycles inside a crate are legal Rust and are not checked                                                                                                                                                                                                    |
@@ -121,6 +121,17 @@ ids. Crate roots include integration-test targets, so `crates/contracts/tests/go
 | `local/no-cross-schema-sql-access` (`SCHEMA_BY_MODULE`)                                      | `[[sql]] no-cross-schema-sql`, same table (`role → platform`), same quoted/CTE/`unnest` handling, plus function calls, `DO UPDATE SET` and `excluded.`                                                                                                                                         |
 | `#![forbid(unsafe_code)]`, workspace lints (ADR-0041)                                        | `[[crate_check]]` (5): declared kind, workspace member, no renamed workspace deps, `[lints] workspace = true`, `#![forbid(unsafe_code)]` on every target root                                                                                                                                  |
 | probes, `lint:rules`, `lint:edges`, vacancy                                                  | load-time self-check + `cargo xtask arch-probes` (fixture copies, real `cargo metadata`, real `deny.toml`)                                                                                                                                                                                     |
+
+### Phase 3: every message is grouped, every event pinned
+
+Two TS checks had no Rust counterpart. `cqrs-runtime.test.ts` ("every declared message belongs
+to a group") becomes `[[grouped]] messages-belong-to-a-group`: syn reads every non-test file of an
+application tier for `impl … Message for X` (inline modules included, `#[cfg(test)]` ones not) and
+refuses an `X` that the tier's `mod.rs` does not name inside a `*_group!` macro. A syntactic rule
+over the whole tier is stronger than a registry a module would have to fill in by hand, which can
+itself be forgotten. The events half of `cqrs-serializable.test.ts` becomes `[[requires]]
+events-test`: an `events.rs` owes `events_test.rs`, since an event's JSON is what the durable
+outbox stores. Both carry probes; the fixture gained a grouped command and an events test.
 
 ### Phase 2b: repositories need the platform's persistence helpers
 

@@ -10,3 +10,5 @@ pub mod server;
 
 #[cfg(test)]
 mod client_test;
+#[cfg(test)]
+mod outbox_integration_test;

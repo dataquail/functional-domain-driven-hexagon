@@ -376,3 +376,68 @@ fn mutations_name_what_they_plant() {
     let (tree, _) = engine().plant_in_memory(&mutation);
     assert!(tree.dirs.contains("a/b"));
 }
+
+#[test]
+fn a_message_missing_from_its_group_is_reported_and_passes_once_named() {
+    let engine = engine();
+    let command = (
+        "crates/modules/todos/application/src/commands/create_todo/command.rs",
+        "pub struct CreateTodoCommand;\nimpl cqrs::Message for CreateTodoCommand {}\n",
+    );
+    let group = |named: &str| {
+        format!(
+            "pub mod create_todo;\ncqrs::command_group! {{\n    pub struct TodosCommandGroup;\n    \
+             pub struct TodosCommandHandlers {{ create_todo: create_todo::command::{named} }}\n}}\n"
+        )
+    };
+    let mod_rs = "crates/modules/todos/application/src/commands/mod.rs";
+    let missing = engine.check_rule(
+        "messages-belong-to-a-group",
+        &tree(&[command, (mod_rs, &group("OtherCommand"))]),
+        &Workspace::default(),
+    );
+    assert_eq!(missing.len(), 1);
+    let named = engine.check_rule(
+        "messages-belong-to-a-group",
+        &tree(&[command, (mod_rs, &group("CreateTodoCommand"))]),
+        &Workspace::default(),
+    );
+    assert!(named.is_empty());
+}
+
+#[test]
+fn a_message_in_a_test_only_module_or_test_file_owes_no_group() {
+    let engine = engine();
+    let findings = engine.check_rule(
+        "messages-belong-to-a-group",
+        &tree(&[
+            (
+                "crates/modules/todos/application/src/commands/create_todo/command.rs",
+                "#[cfg(test)]\nmod fixtures { impl cqrs::Message for Local {} }\n",
+            ),
+            (
+                "crates/modules/todos/application/src/commands/create_todo/handler_test.rs",
+                "impl cqrs::Message for Local {}\n",
+            ),
+        ]),
+        &Workspace::default(),
+    );
+    assert!(findings.is_empty());
+}
+
+#[test]
+fn events_owe_their_wire_test() {
+    let engine = engine();
+    let events = "crates/modules/todos/domain/src/todo/events.rs";
+    let without = engine.check_rule("events-test", &tree(&[(events, "")]), &Workspace::default());
+    assert_eq!(without.len(), 1);
+    let with = engine.check_rule(
+        "events-test",
+        &tree(&[
+            (events, ""),
+            ("crates/modules/todos/domain/src/todo/events_test.rs", ""),
+        ]),
+        &Workspace::default(),
+    );
+    assert!(with.is_empty());
+}
