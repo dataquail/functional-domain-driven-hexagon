@@ -1,0 +1,38 @@
+[package]
+name = "organization-application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+testing = ["cqrs/testing"]
+
+[dependencies]
+async-trait.workspace = true
+authz = { path = "../../../libs/authz" }
+futures.workspace = true
+cqrs = { path = "../../../libs/cqrs" }
+database = { path = "../../../database" }
+kernel = { path = "../../../kernel", features = ["application"] }
+organization-domain = { path = "../domain" }
+serde.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tracing.workspace = true
+unit-of-work = { path = "../../../libs/unit-of-work" }
+uuid.workspace = true
+
+[dev-dependencies]
+kernel = { path = "../../../kernel", features = ["application", "testing"] }
+cqrs = { path = "../../../libs/cqrs", features = ["testing"] }
+organization-infrastructure = { path = "../infrastructure" }
+pretty_assertions.workspace = true
+test-support = { path = "../../../test-support" }
+time = { workspace = true, features = ["macros"] }
+tokio.workspace = true
+unit-of-work = { path = "../../../libs/unit-of-work", features = ["testing"] }

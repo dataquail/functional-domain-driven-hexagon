@@ -3,7 +3,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use database::{Config, Database};
+use platform_infra::config::Config as PlatformConfig;
 use platform_infra::cqrs_runtime::{CqrsRuntime, CqrsRuntimeOptions};
+use platform_infra::email::LogMailer;
 use pretty_assertions::assert_eq;
 use test_support::fakes::{CryptoFake, FixedClock};
 
@@ -20,10 +22,13 @@ fn runtime() -> CqrsRuntime {
 #[tokio::test]
 async fn builds_a_module_once_however_many_modules_reach_it() {
     let runtime = runtime();
+    let config = PlatformConfig::for_tests();
     let modules = Modules::new(
         &runtime,
         Arc::new(FixedClock::new()),
         Arc::new(CryptoFake::new()),
+        &config,
+        Arc::new(LogMailer),
     );
     let builds = Cell::new(0);
     let leaf = |modules: &Modules<'_>| {

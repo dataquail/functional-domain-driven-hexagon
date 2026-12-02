@@ -15,6 +15,7 @@ axum.workspace = true
 cqrs = { path = "../libs/cqrs" }
 database = { path = "../database" }
 kernel = { path = "../kernel", features = ["application"] }
+organization-module = { path = "../modules/organization/module" }
 platform-infra = { path = "../platform-infra" }
 role-module = { path = "../modules/role/module" }
 thiserror.workspace = true

@@ -26,6 +26,7 @@ dependencies = [
  "cqrs",
  "database",
  "kernel",
+ "organization-module",
  "platform-infra",
  "pretty_assertions",
  "role-module",
@@ -1325,6 +1326,117 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-stream",
+]
+
+[[package]]
+name = "organization-application"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "authz",
+ "cqrs",
+ "database",
+ "futures",
+ "kernel",
+ "organization-domain",
+ "organization-infrastructure",
+ "pretty_assertions",
+ "serde",
+ "test-support",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "unit-of-work",
+ "uuid",
+]
+
+[[package]]
+name = "organization-domain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "organization-exports"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "organization-application",
+ "organization-domain",
+]
+
+[[package]]
+name = "organization-imports"
+version = "0.0.0"
+dependencies = [
+ "role-exports",
+ "user-exports",
+]
+
+[[package]]
+name = "organization-infrastructure"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cqrs",
+ "database",
+ "kernel",
+ "organization-domain",
+ "organization-imports",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "organization-interface"
+version = "0.0.0"
+dependencies = [
+ "authz",
+ "axum",
+ "contracts",
+ "cqrs",
+ "kernel",
+ "organization-application",
+ "organization-domain",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "tokio",
+ "unit-of-work",
+ "uuid",
+]
+
+[[package]]
+name = "organization-module"
+version = "0.0.0"
+dependencies = [
+ "authz",
+ "cqrs",
+ "database",
+ "kernel",
+ "organization-application",
+ "organization-domain",
+ "organization-infrastructure",
+ "organization-interface",
+ "platform-infra",
+ "pretty_assertions",
+ "role-module",
+ "unit-of-work",
+ "user-module",
 ]
 
 [[package]]

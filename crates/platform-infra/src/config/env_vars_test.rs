@@ -119,3 +119,19 @@ fn never_prints_a_secret() {
     let config = read(&required_env()).unwrap();
     assert!(!format!("{config:?}").contains("whsec_test"));
 }
+
+#[test]
+fn the_test_configuration_is_the_defaults_over_placeholder_secrets() {
+    let read = read(&required_env()).unwrap();
+    let for_tests = Config::for_tests();
+
+    assert_eq!(for_tests.app_url, read.app_url);
+    assert_eq!(for_tests.identity_redirect_uri, read.identity_redirect_uri);
+    assert_eq!(
+        for_tests.identity_post_logout_redirect_uri,
+        read.identity_post_logout_redirect_uri
+    );
+    assert_eq!(for_tests.session_ttl_seconds, read.session_ttl_seconds);
+    assert_eq!(for_tests.mailer, MailerKind::Log);
+    assert_eq!(for_tests.mail_from_address, read.mail_from_address);
+}

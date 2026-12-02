@@ -4,7 +4,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kernel::ports::{Clock, Crypto};
+use kernel::ports::{Clock, Crypto, Mailer};
+use platform_infra::config::Config;
 use platform_infra::cqrs_runtime::CqrsRuntime;
 
 /// Builds each module at most once, however many modules reach it (`Layer` memoization). A
@@ -14,15 +15,26 @@ pub(crate) struct Modules<'a> {
     pub runtime: &'a CqrsRuntime,
     pub clock: Arc<dyn Clock>,
     pub crypto: Arc<dyn Crypto>,
+    /// The whole environment; a module's file reads the fields it needs and passes plain values.
+    pub config: &'a Config,
+    pub mailer: Arc<dyn Mailer>,
     built: RefCell<HashMap<TypeId, Rc<dyn Any>>>,
 }
 
 impl<'a> Modules<'a> {
-    pub fn new(runtime: &'a CqrsRuntime, clock: Arc<dyn Clock>, crypto: Arc<dyn Crypto>) -> Self {
+    pub fn new(
+        runtime: &'a CqrsRuntime,
+        clock: Arc<dyn Clock>,
+        crypto: Arc<dyn Crypto>,
+        config: &'a Config,
+        mailer: Arc<dyn Mailer>,
+    ) -> Self {
         Self {
             runtime,
             clock,
             crypto,
+            config,
+            mailer,
             built: RefCell::new(HashMap::new()),
         }
     }

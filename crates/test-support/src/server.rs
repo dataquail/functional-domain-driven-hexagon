@@ -6,6 +6,7 @@ use std::sync::Arc;
 use app::{Application, ApplicationEnvironment, build_application};
 use cqrs::{CommandBus, QueryBus};
 use database::Database;
+use platform_infra::config::Config;
 use platform_infra::testing::{FakeAuthenticator, MEMBER_CALLER_ID, SUPER_ADMIN_CALLER_ID};
 
 use crate::client::ApiClient;
@@ -69,7 +70,11 @@ impl ServerSuite {
             TestCaller::SuperAdmin => FakeAuthenticator::super_admin(),
             TestCaller::Member => FakeAuthenticator::member(),
         };
-        let environment = ApplicationEnvironment::new(database.clone(), Arc::new(authenticator));
+        let environment = ApplicationEnvironment::new(
+            database.clone(),
+            Arc::new(authenticator),
+            Config::for_tests(),
+        );
         let application = match build_application(environment) {
             Ok(application) => application,
             Err(error) => panic!("the test application does not assemble: {error}"),

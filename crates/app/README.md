@@ -5,7 +5,7 @@ buses over their tables, the policy registry and the router. Platforms (`platfor
 Worker) and `test-support` call `build_application` with an `ApplicationEnvironment`.
 
 ```rust
-let environment = ApplicationEnvironment::new(database, authenticator); // SystemClock, SystemCrypto, in-process queue
+let environment = ApplicationEnvironment::new(database, authenticator, config); // LogMailer, SystemClock, SystemCrypto, in-process queue
 let Application { router, command_bus, query_bus, runtime } = build_application(environment)?;
 ```
 
@@ -13,6 +13,8 @@ let Application { router, command_bus, query_bus, runtime } = build_application(
 | --------------------------------- | ---------------------------------------------------------------- |
 | `database`                        | the pool (direct, or behind Hyperdrive)                          |
 | `authenticator`                   | cookie/bearer in production, `FakeAuthenticator` in tests        |
+| `config`                          | `Config::from_env()`, or `Config::for_tests()`                   |
+| `mailer`                          | `LogMailer` by default; the platform's transport in production   |
 | `clock`, `crypto`                 | `SystemClock` / `SystemCrypto`, or `FixedClock` / `CryptoFake`   |
 | `queue`                           | `EventQueue::InProcess`, or a platform queue (Cloudflare Queues) |
 | `adapters`                        | third-party seams (`BillingGateway` joins here); empty today     |
@@ -29,8 +31,33 @@ let Application { router, command_bus, query_bus, runtime } = build_application(
    assembly (`AssemblyError::Wiring`). A policy-query group (role's `FindUserRolesQuery`) is
    neither merged nor declared: its consumers' ACL adapters resolve the module's dispatcher
    directly.
-4. The `PolicyRegistry` folds the modules' contributions (none yet) and the router mounts every
-   module's routes under `api_router` (unknown route or method → empty 404).
+4. The `PolicyRegistry` folds the modules' contributions and the router mounts every module's
+   routes under `api_router` (unknown route or method → empty 404).
+
+## The policy hook
+
+A module that owns resources fills two fields of its `ModuleParts`:
+
+```rust
+ModuleParts {
+    policies: vec![organization.policies()],                                  // PolicyContribution<AppAuthz>
+    resolvers: vec![resolver::<OrganizationResource>(organization.resolver())], // one per scoped resource
+    ..ModuleParts::default()
+}
+```
+
+`permissions()` folds every module's `policies` into one `PolicyRegistry` and applies every
+`ResolverRegistration` to one `ResourceResolverRegistry`. A `ResolverRegistration` is a boxed
+`FnOnce(ResourceResolverRegistry<AppAuthz>) -> Result<…, DuplicateResolver>`, built by
+`resolver::<R>`, so it keeps `R`'s type until the registry erases it. A policy registered twice for
+one resource and action, or a resource resolved twice, fails assembly with
+`AssemblyError::Policies`. A module without resources writes neither field.
+
+## Configuration
+
+A module never reads `Config`. Its file in `src/modules/` takes the fields it needs from
+`Modules::config` and passes plain values; organization, for example, gets
+`app_url: modules.config.app_url.clone()`. The mailer is `Modules::mailer`.
 
 ## Memoization
 

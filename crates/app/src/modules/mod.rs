@@ -1,18 +1,24 @@
 //! One file per module, and one list. A module's file says how to build it (asking `Modules`
 //! for any module it reaches) and what it contributes to the buses and the router.
 
+mod organization;
 mod role;
 mod user;
 
+use authz::{
+    BoxResolver, DuplicateResolver, PolicyContribution, ResourceResolverRegistry, ScopedResource,
+};
 use axum::Router;
 use cqrs::{BusOptions, DispatchTable, EventSpanAttributes, Read, Write};
+use kernel::ports::AppAuthz;
 use platform_infra::http::UnknownEndpoint;
 
 pub(crate) use crate::memo::Modules;
 use crate::state::AppState;
 
 /// Every module of the application. Adding one is a line here, a `mod` line above and its file.
-pub(crate) const APPLICATION_MODULES: &[ModuleEntry] = &[role::ENTRY, user::ENTRY];
+pub(crate) const APPLICATION_MODULES: &[ModuleEntry] =
+    &[organization::ENTRY, role::ENTRY, user::ENTRY];
 
 pub(crate) type Routes = fn(Router<AppState>) -> Result<Router<AppState>, UnknownEndpoint>;
 
@@ -31,4 +37,22 @@ pub(crate) struct ModuleParts {
     pub declare_commands: Option<fn(BusOptions<Write>) -> BusOptions<Write>>,
     pub declare_queries: Option<fn(BusOptions<Read>) -> BusOptions<Read>>,
     pub routes: Option<Routes>,
+    /// The checks a module registers for its resources; folded into one `PolicyRegistry`.
+    pub policies: Vec<PolicyContribution<AppAuthz>>,
+    /// How a module's scoped resources are loaded; built with [`resolver`].
+    pub resolvers: Vec<ResolverRegistration>,
+}
+
+/// One resource's resolver, typed by its resource until the registry erases it.
+pub(crate) type ResolverRegistration = Box<
+    dyn FnOnce(
+        ResourceResolverRegistry<AppAuthz>,
+    ) -> Result<ResourceResolverRegistry<AppAuthz>, DuplicateResolver>,
+>;
+
+/// Registers `resolver` for resource `R` when the registry is assembled.
+pub(crate) fn resolver<R: ScopedResource>(
+    resolver: BoxResolver<AppAuthz, R>,
+) -> ResolverRegistration {
+    Box::new(move |registry| registry.register::<R>(resolver))
 }

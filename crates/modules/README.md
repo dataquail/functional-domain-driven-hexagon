@@ -77,6 +77,7 @@ crates/modules/user/
 9. **Compose.** In `crates/app`: `src/modules/<module>.rs` (accessor through
    `Modules::get_or_build`, `assemble`, `ENTRY`), a `mod` line and one line in
    `APPLICATION_MODULES`; add the `-module` dependency. `test-support` then serves it with no change.
+   A module with resources fills `policies` and `resolvers` in its `ModuleParts` (`crates/app/README.md`).
 10. **Gates.** `cargo xtask arch`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
     the unit suite (`cargo test --workspace -- --skip _integration_test`) and the integration suite.
 

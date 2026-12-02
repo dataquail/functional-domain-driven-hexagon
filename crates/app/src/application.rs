@@ -3,9 +3,11 @@ use std::sync::Arc;
 use axum::Router;
 use cqrs::{BusOptions, CommandBus, EventSpanAttributes, QueryBus, WiringError};
 use database::Database;
-use kernel::ports::{AppAuthz, Clock, Crypto, HasPermissions};
+use kernel::ports::{AppAuthz, Clock, Crypto, HasPermissions, Mailer};
 use platform_infra::auth::Authenticator;
+use platform_infra::config::Config;
 use platform_infra::cqrs_runtime::{CqrsRuntime, CqrsRuntimeOptions, EventQueue};
+use platform_infra::email::LogMailer;
 use platform_infra::http::{UnknownEndpoint, api_router};
 use platform_infra::runtime::{SystemClock, SystemCrypto};
 
@@ -17,10 +19,14 @@ use crate::state::AppState;
 pub struct ApplicationAdapters {}
 
 /// What differs between composition roots: the database, how a caller is authenticated, the
-/// clock and randomness, where relayed events go, and the third-party adapters.
+/// configuration, the clock and randomness, how mail leaves, where relayed events go, and the
+/// third-party adapters.
 pub struct ApplicationEnvironment {
     pub database: Database,
     pub authenticator: Arc<dyn Authenticator>,
+    /// Read by each module's file in `modules/`, which hands its module plain values.
+    pub config: Config,
+    pub mailer: Arc<dyn Mailer>,
     pub clock: Arc<dyn Clock>,
     pub crypto: Arc<dyn Crypto>,
     pub queue: EventQueue,
@@ -28,11 +34,13 @@ pub struct ApplicationEnvironment {
 }
 
 impl ApplicationEnvironment {
-    /// The system clock and randomness, events delivered in process.
-    pub fn new(database: Database, authenticator: Arc<dyn Authenticator>) -> Self {
+    /// The system clock and randomness, mail written to the log, events delivered in process.
+    pub fn new(database: Database, authenticator: Arc<dyn Authenticator>, config: Config) -> Self {
         Self {
             database,
             authenticator,
+            config,
+            mailer: Arc::new(LogMailer),
             clock: Arc::new(SystemClock),
             crypto: Arc::new(SystemCrypto),
             queue: EventQueue::InProcess,
@@ -66,13 +74,23 @@ fn event_span_attributes() -> EventSpanAttributes {
         })
 }
 
-fn permissions() -> Result<HasPermissions, AssemblyError> {
-    let policies = authz::PolicyRegistry::<AppAuthz>::new([])
+/// Folds every module's policy contribution and resource resolvers into the one check.
+fn permissions(parts: &mut [ModuleParts]) -> Result<HasPermissions, AssemblyError> {
+    let policies = authz::PolicyRegistry::<AppAuthz>::new(
+        parts
+            .iter_mut()
+            .flat_map(|part| std::mem::take(&mut part.policies)),
+    )
+    .map_err(|duplicate| AssemblyError::Policies(duplicate.to_string()))?;
+    let resolvers = parts
+        .iter_mut()
+        .flat_map(|part| std::mem::take(&mut part.resolvers))
+        .try_fold(
+            authz::ResourceResolverRegistry::new(),
+            |registry, register| register(registry),
+        )
         .map_err(|duplicate| AssemblyError::Policies(duplicate.to_string()))?;
-    Ok(HasPermissions::new(
-        policies,
-        authz::ResourceResolverRegistry::new(),
-    ))
+    Ok(HasPermissions::new(policies, resolvers))
 }
 
 /// Builds the runtime, every module once, the buses over the tables they route (refusing to
@@ -91,8 +109,10 @@ pub fn build_application(
         &runtime,
         Arc::clone(&environment.clock),
         Arc::clone(&environment.crypto),
+        &environment.config,
+        Arc::clone(&environment.mailer),
     );
-    let parts: Vec<ModuleParts> = APPLICATION_MODULES
+    let mut parts: Vec<ModuleParts> = APPLICATION_MODULES
         .iter()
         .map(|module| (module.assemble)(&modules))
         .collect();
@@ -109,6 +129,7 @@ pub fn build_application(
         .iter()
         .filter_map(|part| part.routes)
         .try_fold(Router::new(), |router, routes| routes(router))?;
+    let permissions = permissions(&mut parts)?;
     let (command_tables, query_tables): (Vec<_>, Vec<_>) = parts
         .into_iter()
         .map(|part| (part.command_tables, part.query_tables))
@@ -120,7 +141,7 @@ pub fn build_application(
         command_bus: command_bus.clone(),
         query_bus: query_bus.clone(),
         authenticator: Arc::clone(&environment.authenticator),
-        permissions: permissions()?,
+        permissions,
     };
 
     Ok(Application {

@@ -1,0 +1,28 @@
+[package]
+name = "organization-module"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+authz = { path = "../../../libs/authz" }
+cqrs = { path = "../../../libs/cqrs" }
+database = { path = "../../../database" }
+kernel = { path = "../../../kernel", features = ["application"] }
+organization-application = { path = "../application" }
+organization-domain = { path = "../domain" }
+organization-infrastructure = { path = "../infrastructure" }
+organization-interface = { path = "../interface" }
+platform-infra = { path = "../../../platform-infra" }
+role-module = { path = "../../role/module" }
+unit-of-work = { path = "../../../libs/unit-of-work" }
+user-module = { path = "../../user/module" }
+
+[dev-dependencies]
+organization-application = { path = "../application", features = ["testing"] }
+pretty_assertions.workspace = true

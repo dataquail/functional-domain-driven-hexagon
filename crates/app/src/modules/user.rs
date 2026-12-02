@@ -34,6 +34,7 @@ fn assemble(modules: &Modules<'_>) -> ModuleParts {
         declare_commands: Some(declare_commands),
         declare_queries: Some(declare_queries),
         routes: Some(user_routes),
+        ..ModuleParts::default()
     }
 }
 
