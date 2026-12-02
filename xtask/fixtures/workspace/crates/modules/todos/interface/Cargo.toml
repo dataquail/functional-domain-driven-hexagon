@@ -1,0 +1,19 @@
+[package]
+name = "todos-interface"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+todos-application = { path = "../application" }
+todos-domain = { path = "../domain" }
+todos-infrastructure = { path = "../infrastructure" }
+todos-imports = { path = "../imports" }
+contracts = { path = "../../../../crates/contracts" }
+platform-infra = { path = "../../../../crates/platform-infra" }
+cqrs = { path = "../../../../crates/libs/cqrs" }
+axum = { path = "../../../../vendor/axum" }
+
+[lints]
+workspace = true

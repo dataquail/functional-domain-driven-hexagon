@@ -1,5 +1,6 @@
 //! The Rust types against the wire the TS contracts produce (`pnpm contracts:golden`).
 #![cfg(test)]
+#![forbid(unsafe_code)]
 
 use std::fs;
 use std::path::PathBuf;

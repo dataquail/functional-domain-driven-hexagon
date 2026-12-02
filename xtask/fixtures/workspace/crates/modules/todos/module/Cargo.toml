@@ -1,0 +1,17 @@
+[package]
+name = "todos-module"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+todos-domain = { path = "../domain" }
+todos-application = { path = "../application" }
+todos-infrastructure = { path = "../infrastructure" }
+todos-interface = { path = "../interface" }
+kernel = { path = "../../../../crates/kernel" }
+cqrs = { path = "../../../../crates/libs/cqrs" }
+
+[lints]
+workspace = true

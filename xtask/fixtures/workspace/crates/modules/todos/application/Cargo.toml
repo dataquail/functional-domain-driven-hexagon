@@ -1,0 +1,17 @@
+[package]
+name = "todos-application"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+todos-domain = { path = "../domain" }
+kernel = { path = "../../../../crates/kernel" }
+cqrs = { path = "../../../../crates/libs/cqrs" }
+unit-of-work = { path = "../../../../crates/libs/unit-of-work" }
+authz = { path = "../../../../crates/libs/authz" }
+database = { path = "../../../../crates/database" }
+
+[lints]
+workspace = true

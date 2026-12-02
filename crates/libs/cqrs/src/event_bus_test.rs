@@ -264,7 +264,8 @@ fn an_envelope_round_trips_through_json_in_the_ts_field_names() {
         .expect("subscribed");
     let envelope = bus.envelop(&[issued("a")]).expect("sealed").remove(0);
     let json = serde_json::to_value(&envelope).expect("encodes");
-    let keys: Vec<_> = json.as_object().expect("object").keys().cloned().collect();
+    let mut keys: Vec<_> = json.as_object().expect("object").keys().cloned().collect();
+    keys.sort();
     assert_eq!(
         keys,
         vec!["eventId", "handler", "occurredAt", "payload", "tag"]
