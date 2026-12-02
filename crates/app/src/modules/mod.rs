@@ -4,6 +4,7 @@
 mod auth;
 mod organization;
 mod role;
+mod todos;
 mod user;
 
 use authz::{
@@ -19,8 +20,13 @@ pub(crate) use crate::memo::Modules;
 use crate::state::AppState;
 
 /// Every module of the application. Adding one is a line here, a `mod` line above and its file.
-pub(crate) const APPLICATION_MODULES: &[ModuleEntry] =
-    &[role::ENTRY, user::ENTRY, auth::ENTRY, organization::ENTRY];
+pub(crate) const APPLICATION_MODULES: &[ModuleEntry] = &[
+    role::ENTRY,
+    user::ENTRY,
+    auth::ENTRY,
+    organization::ENTRY,
+    todos::ENTRY,
+];
 
 pub(crate) type Routes = fn(Router<AppState>) -> Result<Router<AppState>, UnknownEndpoint>;
 
