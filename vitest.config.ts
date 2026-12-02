@@ -2,10 +2,9 @@ import { coverageConfigDefaults, defineConfig } from "vitest/config";
 
 // Coverage is a ROOT-level concern in Vitest workspace mode: a project config's
 // `test.coverage` is ignored, and a per-package run would drop every file
-// outside that package's own root — attributing @org/contracts to nothing even
-// though the web and identity suites are what exercise it. So every coverage run goes through this config (`pnpm test:coverage:*`)
-// as a root workspace run, writing a blob report that `pnpm coverage:merge`
-// folds into one number.
+// outside that package's own root. So every coverage run goes through this
+// config (`pnpm test:coverage:*`) as a root workspace run, writing a blob
+// report that `pnpm coverage:merge` folds into one number.
 //
 // Only the merged run gates. No single suite sees all the code — identity's
 // Better Auth port is reachable only from the integration suite — so thresholds
@@ -31,10 +30,10 @@ export default defineConfig({
       // Only the packages that carry a Vitest suite. A package whose tests live
       // at another tier (@org/acceptance) or that
       // has none yet (@org/cli, @org/mcp, @org/api-client) would report 0% and
-      // turn the gate into noise instead of signal.
+      // turn the gate into noise instead of signal. @org/contracts has no suite
+      // of its own; crates/contracts' golden fixtures pin it.
       include: [
         "packages/components/{primitives,patterns,providers}/**/*.{ts,svelte}",
-        "packages/contracts/src/**/*.ts",
         "packages/identity/src/**/*.ts",
         "packages/infra/src/**/*.ts",
         // Routes are framework surface, covered by acceptance.
@@ -64,7 +63,7 @@ export default defineConfig({
       thresholds: isMergedRun
         ? {
             statements: 91,
-            branches: 81,
+            branches: 86,
             functions: 88,
             lines: 91,
             "packages/web/**": {
@@ -79,7 +78,6 @@ export default defineConfig({
               functions: 95,
               lines: 97,
             },
-            "packages/contracts/src/**": { statements: 95, lines: 95 },
           }
         : undefined,
     },
