@@ -26,4 +26,6 @@ mod durable_test;
 #[cfg(test)]
 mod test_fixtures;
 #[cfg(test)]
+mod transaction_driver_test;
+#[cfg(test)]
 mod unit_of_work_test;

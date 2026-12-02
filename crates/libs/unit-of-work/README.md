@@ -1,5 +1,8 @@
 # `unit-of-work`
 
+`PersistenceUnavailable` lives in `unit-of-work-core` (serde + thiserror only) so a domain crate can
+name it without this crate's runtime; it is re-exported here unchanged.
+
 The Rust counterpart of `@effect-server-utils/unit-of-work`. It depends on `cqrs` (as the TS
 package peers on `@effect-server-utils/cqrs`): it implements cqrs's `DeferralSink`, and `cqrs`
 knows nothing about transactions.
@@ -8,7 +11,11 @@ knows nothing about transactions.
 
 A host supplies one `TransactionDriver` (`begin` / `commit` / `rollback` / `savepoint(depth)` /
 `release_savepoint(depth)` / `rollback_to_savepoint(depth)` over an opaque `Handle`). No SQL lives
-here. `UnitOfWork::new(driver)` (= `makeUnitOfWork`) builds the boundary; the open scope is ambient
+here. A provided `enter(handle, body)` runs the outermost scope's body (default: awaits it); a
+host whose data access reads an ambient of its own installs it there — `platform-infra`'s
+`TransactionDriverLive` makes the `database` crate's `ConnectionScope` ambient, so every statement
+in the body joins the transaction. Nested scopes run inside that body. A driver that drops the body
+unrun fails the boundary with `TransactionFailed`. `UnitOfWork::new(driver)` (= `makeUnitOfWork`) builds the boundary; the open scope is ambient
 through a `tokio::task_local!`, so `ambient_handle::<H>()` gives the host's data access the open
 transaction and `in_unit_of_work()` says whether one is open. "Is one open" is answered from the
 task-local, not by the driver.

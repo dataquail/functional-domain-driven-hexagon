@@ -10,12 +10,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::bus::{Backend, Bus, bus_name};
-use crate::defect::{Defect, Failure};
 use crate::event::{AnyEvent, Event};
 use crate::event_bus::{EventBus, EventRecorder};
 use crate::handler::HandlerResult;
 use crate::message::{Group, InGroup, Message, NoFailure, Read, Side, Write};
 use crate::middleware::{DispatchMeasurement, MetricsRecorder};
+use cqrs_core::{Defect, Failure};
 
 /// Representative values of a type, for round-trip checks. An uninhabited type has none.
 pub trait Sample: Sized {

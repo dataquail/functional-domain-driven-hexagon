@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use futures::future::BoxFuture;
 
-use crate::defect::Failure;
 use crate::message::{Group, HandlerSet, Message};
+use cqrs_core::Failure;
 
 /// What a handler (and a dispatch) of `M` resolves with.
 pub type HandlerResult<M> = Result<<M as Message>::Success, Failure<<M as Message>::Failure>>;

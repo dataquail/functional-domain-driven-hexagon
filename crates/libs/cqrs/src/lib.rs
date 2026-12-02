@@ -4,7 +4,6 @@
 //! dispatch middleware, boot-completeness checks and sagas. See `README.md`.
 
 mod bus;
-mod defect;
 mod dispatch_table;
 mod dispatcher;
 mod event;
@@ -21,7 +20,7 @@ mod unhandled_failures;
 pub mod testing;
 
 pub use bus::{Bus, BusOptions, CommandBus, QueryBus, make_command_bus, make_query_bus};
-pub use defect::{Defect, DefectMessage, Failure, HandlerPanicked};
+pub use cqrs_core::{Defect, DefectMessage, Failure, HandlerPanicked};
 pub use dispatch_table::{
     DispatchTable, DuplicateDispatchTag, MissingHandler, UnroutableTags, WiringError,
     merge_dispatch_tables,

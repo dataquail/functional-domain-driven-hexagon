@@ -8,3 +8,44 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+testing = ["kernel/testing", "kernel/application", "unit-of-work/testing", "cqrs/testing"]
+
+[dependencies]
+async-trait.workspace = true
+authz = { path = "../libs/authz" }
+axum.workspace = true
+base64.workspace = true
+contracts = { path = "../contracts" }
+cookie.workspace = true
+cqrs = { path = "../libs/cqrs" }
+database = { path = "../database" }
+futures.workspace = true
+hmac.workspace = true
+kernel = { path = "../kernel", features = ["application"] }
+opentelemetry.workspace = true
+opentelemetry-otlp.workspace = true
+opentelemetry_sdk.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-opentelemetry.workspace = true
+tracing-subscriber.workspace = true
+unit-of-work = { path = "../libs/unit-of-work" }
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+cqrs = { path = "../libs/cqrs", features = ["testing"] }
+kernel = { path = "../kernel", features = ["application", "testing"] }
+pretty_assertions.workspace = true
+tower.workspace = true
+unit-of-work = { path = "../libs/unit-of-work", features = ["testing"] }

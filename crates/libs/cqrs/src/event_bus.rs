@@ -13,9 +13,9 @@ use tracing::Instrument;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
-use crate::defect::Defect;
 use crate::event::{AnyEvent, Envelope, Event, EventSpanAttributes};
 use crate::unhandled_failures::{UnhandledFailure, UnhandledFailureKind, UnhandledFailures};
+use cqrs_core::Defect;
 
 /// What an event handler resolves with. A subscriber's failures are defects: no publisher
 /// declares them.

@@ -6,12 +6,12 @@ use std::sync::Arc;
 
 use futures::FutureExt;
 
-use crate::defect::{Defect, Failure};
 use crate::dispatch_table::DispatchTable;
 use crate::handler::{ErasedHandler, HandlerResult, Registered, typed_handler};
 use crate::message::{Group, InGroup, Message, Side, SideKind, SubsetOf};
 use crate::middleware::{DispatchContext, Endpoint, Middleware, Next, Outcome, OutcomeInner};
 use crate::span_attributes::{ErasedExtractor, SpanAttributes, extract};
+use cqrs_core::{Defect, Failure};
 
 /// Two message types were routed under one tag, so a dispatch found a handler of the wrong type.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

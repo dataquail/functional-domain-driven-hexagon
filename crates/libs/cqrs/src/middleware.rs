@@ -6,9 +6,9 @@ use futures::future::BoxFuture;
 use tracing::Instrument;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use crate::defect::Defect;
 use crate::message::SideKind;
 use crate::span_attributes::Attributes;
+use cqrs_core::Defect;
 
 pub(crate) type ErasedValue = Box<dyn Any + Send>;
 

@@ -1,22 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// The store backing a repository is momentarily unable to serve the request. The one
-/// persistence failure a use case has to think about: transports turn it into a 503.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
-#[error("{message}")]
-pub struct PersistenceUnavailable {
-    pub message: String,
-}
-
-impl PersistenceUnavailable {
-    pub const TAG: &'static str = "PersistenceUnavailable";
-
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
-}
+pub use unit_of_work_core::PersistenceUnavailable;
 
 /// The boundary's own machinery failed (a rejected commit, an unreleasable savepoint). No use
 /// case can act on it, so `with_unit_of_work` demotes it to a defect.

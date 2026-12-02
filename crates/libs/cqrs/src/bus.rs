@@ -3,11 +3,11 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use crate::defect::Failure;
 use crate::dispatch_table::{DispatchTable, MissingHandler, UnroutableTags};
 use crate::dispatcher::Core;
 use crate::handler::HandlerResult;
 use crate::message::{Group, Message, Read, Side, SideKind, Write};
+use cqrs_core::Failure;
 
 #[derive(Clone)]
 pub(crate) enum Backend {

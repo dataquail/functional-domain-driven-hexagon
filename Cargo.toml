@@ -61,7 +61,7 @@ tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
 tracing-opentelemetry = "=0.34.0"
 opentelemetry = "=0.33.1"
-opentelemetry_sdk = "=0.33.1"
+opentelemetry_sdk = { version = "=0.33.1", features = ["rt-tokio", "experimental_trace_batch_span_processor_with_async_runtime"] }
 opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = ["trace", "http-json", "reqwest-client"] }
 
 # Crypto, auth, outbound HTTP

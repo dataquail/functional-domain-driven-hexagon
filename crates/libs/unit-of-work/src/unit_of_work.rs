@@ -223,9 +223,20 @@ impl UnitOfWork {
         let mut guard = RollbackOnDrop {
             scope: Some(Arc::clone(&scope)),
         };
-        let outcome = SCOPE
-            .scope(Arc::clone(&scope), AssertUnwindSafe(body).catch_unwind())
-            .await;
+        let mut slot = None;
+        let filled = &mut slot;
+        let scoped = SCOPE.scope(Arc::clone(&scope), async move {
+            *filled = Some(AssertUnwindSafe(body).catch_unwind().await);
+        });
+        driver.enter(&handle, Box::pin(scoped)).await;
+        let Some(outcome) = slot else {
+            rollback(&driver, &handle).await;
+            guard.scope = None;
+            return Err(Raw::Driver(
+                TransactionFailed::new("the transaction driver did not run the unit of work")
+                    .into(),
+            ));
+        };
         let result = match outcome {
             Ok(Ok(value)) if !scope.abandoned.load(Ordering::SeqCst) => {
                 let committed = driver.commit(&handle).await;

@@ -59,7 +59,8 @@ reports `DispatchMeasurement`s to a host `MetricsRecorder` (names `DISPATCH_TOTA
 
 ## Events
 
-`Event` (serde + `TAG`; use `#[serde(tag = "_tag", rename = "…")]` to keep the TS payload shape)
+`Event` (serde + `TAG`, defined in `cqrs-core` so a domain crate can implement it without this
+crate's runtime, and re-exported here unchanged; use `#[serde(tag = "_tag", rename = "…")]` to keep the TS payload shape)
 travels as `AnyEvent`. `EventBus::builder().deferral_sink(..).unhandled_failures(..).span_attributes(..).build()`.
 `subscribe` runs in the publisher's task and its failure fails the dispatch;
 `subscribe_after_commit(name, h)` (name required — durable delivery addresses it) runs after the

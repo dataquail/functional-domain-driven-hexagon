@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::sync::mpsc;
 
-use crate::defect::Defect;
+use cqrs_core::Defect;
 
 /// Which isolated position the work was running in when it failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -13,6 +13,7 @@ workspace = true
 testing = ["cqrs/testing"]
 
 [dependencies]
+unit-of-work-core = { path = "../unit-of-work-core" }
 async-trait.workspace = true
 cqrs = { path = "../cqrs" }
 futures.workspace = true

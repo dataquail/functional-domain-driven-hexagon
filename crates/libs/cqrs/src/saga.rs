@@ -6,9 +6,9 @@ use futures::future::BoxFuture;
 use tokio::task::JoinHandle;
 use tracing::Instrument;
 
-use crate::defect::Defect;
 use crate::event_bus::{EventBus, EventStream};
 use crate::unhandled_failures::{UnhandledFailure, UnhandledFailureKind};
+use cqrs_core::Defect;
 
 type Run = Box<dyn FnOnce(EventStream) -> BoxFuture<'static, ()> + Send>;
 

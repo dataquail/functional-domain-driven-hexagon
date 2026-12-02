@@ -3,18 +3,13 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::span_attributes::Attributes;
 
-/// A domain event: plain data with the tag a bus routes on. Encode the tag into the payload
-/// (`#[serde(tag = "_tag", rename = "…")]`) to keep the wire shape the TS events had.
-pub trait Event: Serialize + DeserializeOwned + Clone + Send + Sync + 'static {
-    const TAG: &'static str;
-}
+pub use cqrs_core::Event;
 
 type Encode = fn(&(dyn Any + Send + Sync)) -> serde_json::Result<serde_json::Value>;
 

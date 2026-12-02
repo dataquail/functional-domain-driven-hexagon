@@ -8,3 +8,23 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+application = ["dep:async-trait", "dep:authz", "dep:cqrs"]
+testing = []
+
+[dependencies]
+async-trait = { workspace = true, optional = true }
+authz = { path = "../libs/authz", optional = true }
+cqrs = { path = "../libs/cqrs", optional = true }
+cqrs-core = { path = "../libs/cqrs-core" }
+serde.workspace = true
+thiserror.workspace = true
+time.workspace = true
+unit-of-work-core = { path = "../libs/unit-of-work-core" }
+uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+pretty_assertions.workspace = true
+serde_json.workspace = true

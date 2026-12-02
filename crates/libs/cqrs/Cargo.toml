@@ -13,6 +13,7 @@ workspace = true
 testing = []
 
 [dependencies]
+cqrs-core = { path = "../cqrs-core" }
 futures.workspace = true
 opentelemetry.workspace = true
 serde.workspace = true
