@@ -1,0 +1,26 @@
+[package]
+name = "wallet-infrastructure"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+database = { path = "../../../database" }
+kernel = { path = "../../../kernel" }
+platform-infra = { path = "../../../platform-infra" }
+thiserror.workspace = true
+tracing.workspace = true
+wallet-domain = { path = "../domain" }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+test-support = { path = "../../../test-support" }
+time.workspace = true
+tokio.workspace = true
+uuid.workspace = true

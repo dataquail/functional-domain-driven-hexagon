@@ -1,0 +1,27 @@
+[package]
+name = "todos-infrastructure"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+cqrs = { path = "../../../libs/cqrs" }
+database = { path = "../../../database" }
+kernel = { path = "../../../kernel", features = ["application"] }
+platform-infra = { path = "../../../platform-infra" }
+todos-domain = { path = "../domain" }
+todos-imports = { path = "../imports" }
+tracing.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+test-support = { path = "../../../test-support" }
+time = { workspace = true, features = ["macros"] }
+tokio.workspace = true
+uuid.workspace = true

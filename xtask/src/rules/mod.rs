@@ -3,6 +3,7 @@ use crate::manifest::Manifest;
 use crate::pattern::{Captures, Pattern};
 
 mod crates;
+mod groups;
 mod layout;
 mod source;
 mod sql;
@@ -52,6 +53,7 @@ pub fn compile(manifest: &Manifest, errors: &mut Vec<String>) -> Vec<Box<dyn Rul
     crates::compile(manifest, errors, &mut rules);
     layout::compile(manifest, errors, &mut rules);
     source::compile(manifest, errors, &mut rules);
+    groups::compile(manifest, errors, &mut rules);
     uses::compile(manifest, errors, &mut rules);
     sql::compile(manifest, errors, &mut rules);
     rules

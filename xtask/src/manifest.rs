@@ -32,6 +32,8 @@ pub struct Manifest {
     pub members: Vec<MembersRule>,
     #[serde(default)]
     pub sql: Vec<SqlRule>,
+    #[serde(default)]
+    pub grouped: Vec<GroupedRule>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -252,6 +254,20 @@ pub struct SqlRule {
     pub paths: Vec<String>,
     #[serde(default)]
     pub except: Vec<String>,
+    pub message: String,
+    pub probe: SourceProbe,
+}
+
+/// Every type a `messages` file implements `Message` for must be named in a `*_group!` macro of
+/// the `group` file (a template over the `messages` captures).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroupedRule {
+    pub id: String,
+    pub messages: Vec<String>,
+    #[serde(default)]
+    pub except: Vec<String>,
+    pub group: String,
     pub message: String,
     pub probe: SourceProbe,
 }

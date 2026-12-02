@@ -40,8 +40,12 @@ async fn the_command_bus_routes_every_modules_commands() {
             "AcceptInvitationCommand",
             "ApproveDeviceGrantCommand",
             "CancelSubscriptionCommand",
+            "CompleteTodoCommand",
             "CreateOrganizationCommand",
+            "CreateTodoCommand",
             "CreateUserCommand",
+            "CreateWalletCommand",
+            "DeleteTodoCommand",
             "DeleteUserCommand",
             "GrantOrganizationRoleCommand",
             "GrantRoleCommand",
@@ -66,6 +70,7 @@ async fn the_command_bus_routes_every_modules_commands() {
             "SyncSubscriptionCommand",
             "TouchApiTokenCommand",
             "TouchSessionCommand",
+            "UpdateTodoCommand",
         ])
     );
 }
@@ -85,15 +90,18 @@ async fn the_query_bus_routes_no_role_policy_query() {
             "FindPendingInvitationsQuery",
             "FindSessionQuery",
             "FindSubscriptionByOrganizationQuery",
+            "FindTodoOrganizationQuery",
             "FindUserIdByEmailQuery",
             "FindUserOrganizationRolesQuery",
             "FindUsersByIdsQuery",
             "FindUsersQuery",
             "ListMyApiTokensQuery",
+            "ListTodosQuery",
         ])
     );
 }
 
+/// Every module reaching organization fails with organization's refusal, so the names are a set.
 #[tokio::test]
 async fn a_module_built_twice_on_one_runtime_fails_assembly_with_its_duplicate_subscription() {
     let database = Database::connect(&Config::new("postgres://localhost:1/unused_test")).unwrap();
@@ -116,15 +124,12 @@ async fn a_module_built_twice_on_one_runtime_fails_assembly_with_its_duplicate_s
                 AssemblyError::Subscription(duplicate) => duplicate.name,
                 other => format!("unexpected: {other}"),
             })
-            .collect::<Vec<_>>()
+            .collect::<BTreeSet<_>>()
     };
 
-    assert_eq!(assemble_all(), Vec::<String>::new());
+    assert_eq!(assemble_all(), BTreeSet::new());
     assert_eq!(
         assemble_all(),
-        vec![
-            "organization.sendInvitationEmail".to_owned(),
-            "organization.sendInvitationEmail".to_owned(),
-        ]
+        BTreeSet::from(["organization.sendInvitationEmail".to_owned()])
     );
 }

@@ -9,9 +9,10 @@ use app::{
 use billing_module::platform::BillingGatewayFake;
 use cqrs::{CommandBus, QueryBus};
 use database::Database;
+use kernel::ports::MailMessage;
 use platform_infra::config::Config;
 use platform_infra::testing::{
-    FakeAuthenticator, FixedClock, MEMBER_CALLER_ID, SUPER_ADMIN_CALLER_ID,
+    FakeAuthenticator, FixedClock, MEMBER_CALLER_ID, MailerFake, SUPER_ADMIN_CALLER_ID,
 };
 
 use time::{Duration, OffsetDateTime};
@@ -114,6 +115,8 @@ impl ServerSuite {
                 billing_gateway: Arc::new(BillingGatewayFake::new()),
             },
         );
+        let mailer = Arc::new(MailerFake::new());
+        environment.mailer = Arc::clone(&mailer) as Arc<dyn kernel::ports::Mailer>;
         let clock = self.fixed_clock.then(|| {
             let clock = Arc::new(FixedClock::at(FIXED_CLOCK_START));
             environment.clock = Arc::clone(&clock) as Arc<dyn kernel::ports::Clock>;
@@ -128,6 +131,7 @@ impl ServerSuite {
             database,
             application,
             clock,
+            mailer,
         }
     }
 }
@@ -144,6 +148,7 @@ pub struct TestServer {
     pub database: Database,
     pub application: Application,
     clock: Option<Arc<FixedClock>>,
+    mailer: Arc<MailerFake>,
 }
 
 impl TestServer {
@@ -155,6 +160,11 @@ impl TestServer {
     /// The app-wide query bus, for reading back through production paths.
     pub fn query_bus(&self) -> &QueryBus {
         &self.application.query_bus
+    }
+
+    /// Every message the application handed to its mail transport.
+    pub fn sent_mail(&self) -> Vec<MailMessage> {
+        self.mailer.sent()
     }
 
     /// Moves the suite's fixed clock forward.

@@ -22,7 +22,9 @@ organization-module = { path = "../modules/organization/module" }
 platform-infra = { path = "../platform-infra" }
 role-module = { path = "../modules/role/module" }
 thiserror.workspace = true
+todos-module = { path = "../modules/todos/module" }
 user-module = { path = "../modules/user/module" }
+wallet-module = { path = "../modules/wallet/module" }
 
 [dev-dependencies]
 pretty_assertions.workspace = true

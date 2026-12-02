@@ -9,6 +9,8 @@ pub mod specification;
 pub mod value_objects;
 
 #[cfg(test)]
+mod events_test;
+#[cfg(test)]
 mod priority_value_object_ops_test;
 #[cfg(test)]
 mod root_ops_test;

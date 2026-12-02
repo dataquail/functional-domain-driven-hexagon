@@ -35,8 +35,10 @@ dependencies = [
  "role-module",
  "test-support",
  "thiserror",
+ "todos-module",
  "tokio",
  "user-module",
+ "wallet-module",
 ]
 
 [[package]]
@@ -2697,6 +2699,103 @@ dependencies = [
 ]
 
 [[package]]
+name = "todos-application"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "authz",
+ "cqrs",
+ "database",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "test-support",
+ "thiserror",
+ "time",
+ "todos-domain",
+ "todos-infrastructure",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "todos-domain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "thiserror",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "todos-imports"
+version = "0.0.0"
+dependencies = [
+ "organization-exports",
+ "role-exports",
+]
+
+[[package]]
+name = "todos-infrastructure"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cqrs",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "time",
+ "todos-domain",
+ "todos-imports",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "todos-interface"
+version = "0.0.0"
+dependencies = [
+ "authz",
+ "axum",
+ "contracts",
+ "cqrs",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "todos-application",
+ "todos-domain",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "todos-module"
+version = "0.0.0"
+dependencies = [
+ "authz",
+ "cqrs",
+ "database",
+ "kernel",
+ "organization-module",
+ "platform-infra",
+ "pretty_assertions",
+ "role-module",
+ "todos-application",
+ "todos-domain",
+ "todos-infrastructure",
+ "todos-interface",
+]
+
+[[package]]
 name = "tokio"
 version = "1.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3203,6 +3302,96 @@ checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "wallet-application"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "tokio",
+ "tracing",
+ "unit-of-work",
+ "uuid",
+ "wallet-domain",
+ "wallet-infrastructure",
+]
+
+[[package]]
+name = "wallet-domain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "wallet-imports"
+version = "0.0.0"
+dependencies = [
+ "organization-exports",
+]
+
+[[package]]
+name = "wallet-infrastructure"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+ "wallet-domain",
+]
+
+[[package]]
+name = "wallet-interface"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "contracts",
+ "cqrs",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "tokio",
+ "unit-of-work",
+ "uuid",
+ "wallet-application",
+ "wallet-domain",
+ "wallet-imports",
+ "wallet-infrastructure",
+]
+
+[[package]]
+name = "wallet-module"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "unit-of-work",
+ "wallet-application",
+ "wallet-domain",
+ "wallet-infrastructure",
+ "wallet-interface",
 ]
 
 [[package]]

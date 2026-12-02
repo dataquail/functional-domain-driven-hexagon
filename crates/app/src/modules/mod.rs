@@ -5,7 +5,9 @@ mod auth;
 mod billing;
 mod organization;
 mod role;
+mod todos;
 mod user;
+mod wallet;
 
 use authz::{
     BoxResolver, DuplicateResolver, PolicyContribution, ResourceResolverRegistry, ScopedResource,
@@ -26,6 +28,8 @@ pub(crate) const APPLICATION_MODULES: &[ModuleEntry] = &[
     auth::ENTRY,
     organization::ENTRY,
     billing::ENTRY,
+    wallet::ENTRY,
+    todos::ENTRY,
 ];
 
 pub(crate) type Routes = fn(Router<AppState>) -> Result<Router<AppState>, UnknownEndpoint>;
