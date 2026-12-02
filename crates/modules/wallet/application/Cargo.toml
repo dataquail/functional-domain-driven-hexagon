@@ -1,0 +1,30 @@
+[package]
+name = "wallet-application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+testing = ["cqrs/testing"]
+
+[dependencies]
+cqrs = { path = "../../../libs/cqrs" }
+kernel = { path = "../../../kernel", features = ["application"] }
+serde.workspace = true
+tracing.workspace = true
+unit-of-work = { path = "../../../libs/unit-of-work" }
+uuid.workspace = true
+wallet-domain = { path = "../domain" }
+
+[dev-dependencies]
+cqrs = { path = "../../../libs/cqrs", features = ["testing"] }
+kernel = { path = "../../../kernel", features = ["application", "testing"] }
+pretty_assertions.workspace = true
+tokio.workspace = true
+unit-of-work = { path = "../../../libs/unit-of-work", features = ["testing"] }
+wallet-infrastructure = { path = "../infrastructure" }

@@ -36,6 +36,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "user-module",
+ "wallet-module",
 ]
 
 [[package]]
@@ -3090,6 +3091,96 @@ checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "wallet-application"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "tokio",
+ "tracing",
+ "unit-of-work",
+ "uuid",
+ "wallet-domain",
+ "wallet-infrastructure",
+]
+
+[[package]]
+name = "wallet-domain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "wallet-imports"
+version = "0.0.0"
+dependencies = [
+ "organization-exports",
+]
+
+[[package]]
+name = "wallet-infrastructure"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+ "wallet-domain",
+]
+
+[[package]]
+name = "wallet-interface"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "contracts",
+ "cqrs",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "tokio",
+ "unit-of-work",
+ "uuid",
+ "wallet-application",
+ "wallet-domain",
+ "wallet-imports",
+ "wallet-infrastructure",
+]
+
+[[package]]
+name = "wallet-module"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "unit-of-work",
+ "wallet-application",
+ "wallet-domain",
+ "wallet-infrastructure",
+ "wallet-interface",
 ]
 
 [[package]]

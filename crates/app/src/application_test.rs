@@ -35,6 +35,7 @@ async fn the_command_bus_routes_every_modules_commands() {
             "ApproveDeviceGrantCommand",
             "CreateOrganizationCommand",
             "CreateUserCommand",
+            "CreateWalletCommand",
             "DeleteUserCommand",
             "GrantOrganizationRoleCommand",
             "GrantRoleCommand",

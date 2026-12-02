@@ -1,0 +1,28 @@
+[package]
+name = "wallet-interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cqrs = { path = "../../../libs/cqrs" }
+wallet-application = { path = "../application" }
+wallet-imports = { path = "../imports" }
+
+[dev-dependencies]
+async-trait.workspace = true
+contracts = { path = "../../../contracts" }
+kernel = { path = "../../../kernel", features = ["application", "testing"] }
+platform-infra = { path = "../../../platform-infra" }
+pretty_assertions.workspace = true
+test-support = { path = "../../../test-support" }
+tokio.workspace = true
+unit-of-work = { path = "../../../libs/unit-of-work", features = ["testing"] }
+uuid.workspace = true
+wallet-domain = { path = "../domain" }
+wallet-infrastructure = { path = "../infrastructure" }
