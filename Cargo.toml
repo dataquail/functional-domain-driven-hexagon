@@ -1,0 +1,81 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "crates/libs/*", "crates/modules/*/*", "xtask"]
+exclude = ["crates/libs", "crates/modules"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_extern_crates = "warn"
+unused_import_braces = "warn"
+unused_lifetimes = "warn"
+unused_macro_rules = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.cargo]
+# Pins land before the crates that use them; raise to "warn" once every pin has a user.
+unused_workspace_dependencies = "allow"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+
+[workspace.dependencies]
+# HTTP
+axum = "=0.8.9"
+tower = "=0.5.3"
+tower-http = { version = "=0.7.1", features = ["trace", "request-id"] }
+tokio = { version = "=1.54.1", features = ["full"] }
+futures = "=0.3.34"
+cookie = "=0.18.3"
+
+# Postgres
+tokio-postgres = { version = "=0.7.18", features = ["with-uuid-1", "with-time-0_3", "with-serde_json-1"] }
+deadpool-postgres = "=0.15.0"
+tokio-postgres-rustls = "=0.14.0"
+rustls = { version = "=0.23.47", default-features = false, features = ["ring", "std", "tls12"] }
+
+# Data
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+thiserror = "=2.0.21"
+uuid = { version = "=1.29.3", features = ["v4", "v7", "serde"] }
+time = { version = "=0.3.55", features = ["serde", "formatting", "parsing", "macros"] }
+async-trait = "=0.1.92"
+
+# Observability
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
+tracing-opentelemetry = "=0.34.0"
+opentelemetry = "=0.33.1"
+opentelemetry_sdk = "=0.33.1"
+opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = ["trace", "http-json", "reqwest-client"] }
+
+# Crypto, auth, outbound HTTP
+hmac = "=0.13.0"
+sha2 = "=0.11.3"
+subtle = "=2.6.1"
+base64 = "=0.23.1"
+rand = "=0.10.4"
+openidconnect = { version = "=4.1.0", default-features = false }
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "json"] }
+
+# xtask
+syn = { version = "=3.0.10", features = ["full", "visit"] }
+walkdir = "=2.5.1"
+globset = "=0.4.22"
+toml = "=1.2.3"
+
+# dev
+pretty_assertions = "=1.4.1"

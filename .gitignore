@@ -61,3 +61,6 @@ packages/*/src/**/*.map
 # Config fixtures written by the architecture-rules loader tests.
 .tmp-*/
 
+
+# Cargo build output
+target/
