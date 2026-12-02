@@ -8,7 +8,7 @@ use organization_domain::ports::acl::platform_roles_acl::PlatformRoles;
 
 use crate::policies::is_member_policy::{UserOrganizationLookup, is_member_check};
 use crate::policies::is_org_admin_policy::is_org_admin_check;
-use crate::policies::is_org_super_admin_policy::{into_check_failure, is_org_super_admin_check};
+use crate::policies::is_org_super_admin_policy::is_org_super_admin_check;
 use crate::queries::OrganizationQueryGroup;
 use crate::queries::find_membership::policy_query::FindMembershipQuery;
 use crate::queries::find_organization_by_id::query::OrganizationByIdView;
@@ -45,12 +45,7 @@ fn is_member_lookup(queries: Dispatcher<OrganizationQueryGroup>) -> UserOrganiza
             user_id,
             organization_id,
         });
-        Box::pin(async move {
-            answer
-                .await
-                .map(|view| view.is_member)
-                .map_err(into_check_failure)
-        })
+        Box::pin(async move { answer.await.map(|view| view.is_member) })
     })
 }
 
@@ -64,7 +59,6 @@ fn is_org_admin_lookup(queries: Dispatcher<OrganizationQueryGroup>) -> UserOrgan
             answer
                 .await
                 .map(|view| view.roles.iter().any(|role| role == ORG_ADMIN_ROLE))
-                .map_err(into_check_failure)
         })
     })
 }

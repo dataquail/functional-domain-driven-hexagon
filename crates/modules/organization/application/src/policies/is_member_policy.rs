@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use authz::{BoxCheck, check_fn};
 use futures::future::BoxFuture;
-use kernel::ddd::{OrganizationId, PersistenceUnavailable, UserId};
+use kernel::ddd::{Failure, OrganizationId, PersistenceUnavailable, UserId};
 use kernel::ports::{AppAuthz, CurrentUser};
 
 use crate::queries::find_organization_by_id::query::OrganizationByIdView;
@@ -11,7 +11,10 @@ use crate::queries::find_organization_by_id::query::OrganizationByIdView;
 /// roles are this module's own data, so the answer comes from its own policy queries rather than
 /// a port.
 pub type UserOrganizationLookup = Arc<
-    dyn Fn(UserId, OrganizationId) -> BoxFuture<'static, Result<bool, PersistenceUnavailable>>
+    dyn Fn(
+            UserId,
+            OrganizationId,
+        ) -> BoxFuture<'static, Result<bool, Failure<PersistenceUnavailable>>>
         + Send
         + Sync,
 >;

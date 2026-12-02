@@ -35,13 +35,15 @@ The module registers two resources, through the app's policy hook (`crates/app/R
 `organization` through `FindOrganizationByIdQuery`. An unknown id is `ResourceMissing`, which every
 endpoint answers as the contract's `OrganizationNotFoundError`.
 
-One deviation from the TypeScript: a membership or role lookup that fails with a defect inside a
-check is reported as `PersistenceUnavailable` (503), not as a defect (500). A check's failure
-channel holds only `PersistenceUnavailable`.
+A check fails with the lookup's own `Failure<PersistenceUnavailable>`: a store that is down
+answers 503, and a lookup that died answers an empty 500, as in the TypeScript.
 
 ## Invitation mail
 
 `InvitationIssued` and `InvitationReissued` are subscribed after commit under the stable name
 `organization.sendInvitationEmail`. The adapter dispatches `SendInvitationEmailCommand` through the
-module's own command dispatcher, because the app's bus is built after the modules. The mail links
+module's own command dispatcher, because the app's bus is built after the modules. A second
+subscription under that name (the module built twice on one runtime) is refused:
+`OrganizationModule::new` returns the `DuplicateSubscriptionName`, which fails assembly as
+`AssemblyError::Subscription`. The mail links
 to `${APP_URL}/invitations/${token}`, and `app_url` comes from the app's `Config`.

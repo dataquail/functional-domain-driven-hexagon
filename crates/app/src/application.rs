@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use axum::Router;
-use cqrs::{BusOptions, CommandBus, DuplicateSubscriptionName, EventSpanAttributes, QueryBus, WiringError};
+use cqrs::{
+    BusOptions, CommandBus, DuplicateSubscriptionName, EventSpanAttributes, QueryBus, WiringError,
+};
 use database::Database;
 use kernel::ports::{AppAuthz, Clock, Crypto, HasPermissions, Mailer};
 use platform_infra::auth::Authenticator;

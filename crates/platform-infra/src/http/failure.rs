@@ -168,7 +168,7 @@ impl<M: IntoHttpFailure> IntoHttpFailure for AuthzError<AppAuthz, M> {
     fn into_http_failure(self) -> HttpFailure {
         match self {
             Self::Denied(denied) => denied.into_http_failure(),
-            Self::CheckFailure(unavailable) => unavailable.into_http_failure(),
+            Self::CheckFailure(failure) => failure.into_http_failure(),
             Self::ResourceMissing(missing) => missing.into_http_failure(),
             Self::Misconfigured(wrong) => HttpFailure::Defect(Defect::new(wrong)),
         }

@@ -2,7 +2,6 @@ use authz::{BoxResolver, ResolveError, resolver_fn};
 use cqrs::Dispatcher;
 use kernel::ports::{AppAuthz, ResourceNotFound};
 
-use crate::policies::is_org_super_admin_policy::into_check_failure;
 use crate::policies::policies::OrganizationResource;
 use crate::queries::OrganizationQueryGroup;
 use crate::queries::find_organization_by_id::query::FindOrganizationByIdQuery;
@@ -19,7 +18,7 @@ pub fn organization_resolver(
         Box::pin(async move {
             found
                 .await
-                .map_err(|failure| ResolveError::Failure(into_check_failure(failure)))?
+                .map_err(ResolveError::Failure)?
                 .ok_or_else(|| ResolveError::Missing(ResourceNotFound::new("")))
         })
     })

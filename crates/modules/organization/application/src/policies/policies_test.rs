@@ -2,9 +2,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use authz::{AuthzError, HasPermissions, PolicyRegistry, ResourceResolverRegistry};
-use cqrs::{Dispatcher, DispatcherOptions, handler, handlers_of};
-use kernel::ddd::{OrganizationId, UserId};
+use cqrs::{Defect, Dispatcher, DispatcherOptions, Failure, handler, handlers_of};
+use kernel::ddd::{OrganizationId, PersistenceUnavailable, UserId};
 use kernel::ports::{Action, AppAuthz, CurrentUser};
+use organization_domain::ports::acl::platform_roles_acl::PlatformRoles;
 use organization_infrastructure::acl::platform_roles::acl_fake::PlatformRolesFake;
 use uuid::Uuid;
 
@@ -183,4 +184,40 @@ async fn an_unknown_organization_is_missing_rather_than_refused() {
         .await;
 
     assert!(matches!(outcome, Err(AuthzError::ResourceMissing(_))));
+}
+
+struct DyingPlatformRoles;
+
+#[async_trait::async_trait]
+impl PlatformRoles for DyingPlatformRoles {
+    async fn is_super_admin(
+        &self,
+        _user_id: UserId,
+    ) -> Result<bool, Failure<PersistenceUnavailable>> {
+        Err(Failure::Defect(Defect::msg("role lookup died")))
+    }
+}
+
+#[tokio::test]
+async fn a_lookup_that_dies_fails_the_check_as_a_defect_not_as_unavailable() {
+    let queries = organization_queries();
+    let permissions = HasPermissions::new(
+        PolicyRegistry::new([organization_policies(
+            Arc::new(DyingPlatformRoles),
+            queries.clone(),
+        )])
+        .unwrap(),
+        ResourceResolverRegistry::new()
+            .register::<OrganizationResource>(organization_resolver(queries))
+            .unwrap(),
+    );
+
+    let outcome = permissions
+        .has_scoped_permissions::<OrganizationResource>(&caller(OUTSIDER), Action::Read, &ORG)
+        .await;
+
+    assert!(matches!(
+        outcome,
+        Err(AuthzError::CheckFailure(Failure::Defect(_)))
+    ));
 }

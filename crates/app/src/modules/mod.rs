@@ -14,17 +14,13 @@ use cqrs::{BusOptions, DispatchTable, EventSpanAttributes, Read, Write};
 use kernel::ports::AppAuthz;
 use platform_infra::http::UnknownEndpoint;
 
-pub(crate) use crate::memo::Modules;
 use crate::application::AssemblyError;
+pub(crate) use crate::memo::Modules;
 use crate::state::AppState;
 
 /// Every module of the application. Adding one is a line here, a `mod` line above and its file.
-pub(crate) const APPLICATION_MODULES: &[ModuleEntry] = &[
-    role::ENTRY,
-    user::ENTRY,
-    auth::ENTRY,
-    organization::ENTRY,
-];
+pub(crate) const APPLICATION_MODULES: &[ModuleEntry] =
+    &[role::ENTRY, user::ENTRY, auth::ENTRY, organization::ENTRY];
 
 pub(crate) type Routes = fn(Router<AppState>) -> Result<Router<AppState>, UnknownEndpoint>;
 

@@ -13,3 +13,5 @@ pub use success::{ApiJson, EmptyBody};
 
 #[cfg(test)]
 mod example_endpoint_test;
+#[cfg(test)]
+mod failure_test;
