@@ -26,14 +26,16 @@ id = "module-domain"
 path = "crates/modules/{module}/domain"
 package = "{module}-domain"
 message = """
-A module's domain is pure: it names the kernel and a handful of pure external crates (serde, \
-thiserror, uuid, time, async-trait for port traits) — never database, cqrs, unit-of-work, tokio, \
-axum or a driver. If a port needs a type from a library, the port is asking for an adapter's \
-concern: move it behind the port, into infrastructure."""
-workspace = ["kernel"]
+A module's domain is pure: it names the kernel (without its `application` feature), the \
+domain-safe vocabulary crates cqrs-core and unit-of-work-core (the Event trait, Defect, Failure, \
+PersistenceUnavailable) and a handful of pure external crates (serde, thiserror, uuid, time, \
+async-trait for port traits) — never database, cqrs, unit-of-work, tokio, axum or a driver. If a \
+port needs a type from a library, the port is asking for an adapter's concern: move it behind the \
+port, into infrastructure."""
+workspace = ["kernel", "cqrs-core", "unit-of-work-core"]
 external = ["serde", "thiserror", "uuid", "time", "async-trait"]
 dev_external = ["pretty_assertions", "serde_json"]
-probe = { path = "crates/modules/todos/domain", dependency = "database" }
+probe = { path = "crates/modules/todos/domain", dependency = "cqrs" }
 
 [[crate]]
 id = "module-application"
@@ -45,7 +47,7 @@ domain, the kernel, the three libraries (cqrs, unit-of-work, authz) and database
 only — the [[uses]] rules hold that inside the crate). It never names another module, an adapter \
 crate, axum or a driver: a cross-module answer comes through a domain/ports/acl port whose \
 adapter lives in infrastructure."""
-workspace = ["{module}-domain", "kernel", "cqrs", "unit-of-work", "authz", "database"]
+workspace = ["{module}-domain", "kernel", "cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core", "authz", "database"]
 external = ["serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing", "futures"]
 dev_workspace = ["{module}-infrastructure", "test-support"]
 dev_external = ["pretty_assertions", "tokio"]
@@ -61,7 +63,7 @@ ACL adapter dispatching its own messages), its own -imports crate (ACL adapters 
 database, cqrs, and the third-party SDKs its clients wrap. It never names the interface crate — \
 both are adapters, on opposite sides of the hexagon. Adding an SDK is an edit to this list, in the \
 open."""
-workspace = ["{module}-domain", "{module}-application", "{module}-imports", "kernel", "database", "cqrs", "unit-of-work"]
+workspace = ["{module}-domain", "{module}-application", "{module}-imports", "kernel", "database", "cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core"]
 external = [
   "serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing", "futures",
   "reqwest", "openidconnect", "hmac", "sha2", "subtle", "base64", "rand", "url",
@@ -81,7 +83,7 @@ endpoints consume), contracts, platform-infra (HTTP helpers, CurrentUser), the l
 axum. It reaches no other module and no database: dispatch a command or query."""
 workspace = [
   "{module}-application", "{module}-domain", "{module}-infrastructure", "{module}-imports",
-  "contracts", "platform-infra", "kernel", "cqrs", "authz", "unit-of-work",
+  "contracts", "platform-infra", "kernel", "cqrs", "cqrs-core", "authz", "unit-of-work", "unit-of-work-core",
 ]
 external = [
   "axum", "tower", "serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing",
@@ -110,7 +112,7 @@ message = """
 A module's -exports crate is its peer surface: it names its own application and domain (to \
 publish message subsets, events and errors) and cqrs (for the subset type) — nothing else. A \
 Layer-equivalent (a constructor, a -module crate) is never a peer export."""
-workspace = ["{module}-application", "{module}-domain", "cqrs"]
+workspace = ["{module}-application", "{module}-domain", "cqrs", "cqrs-core"]
 probe = { path = "crates/modules/user/exports", dependency = "database" }
 
 [[crate]]
@@ -123,7 +125,7 @@ and provides the modules it reaches by naming their -module crates (ADR-0032). I
 -imports nor -exports — those are the coupling plane — and no HTTP framework of its own."""
 workspace = [
   "{module}-domain", "{module}-application", "{module}-infrastructure", "{module}-interface",
-  "*-module", "kernel", "cqrs", "unit-of-work", "authz", "platform-infra", "database",
+  "*-module", "kernel", "cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core", "authz", "platform-infra", "database",
 ]
 external = ["tracing", "serde_json", "async-trait"]
 dev_workspace = ["test-support"]
@@ -137,8 +139,10 @@ package = "kernel"
 message = """
 The kernel (= globals/application) is the vocabulary every module is written against: shared ids, \
 the specification kit, the DomainEvent vocabulary, actions and the application ports. It names \
-the libraries it re-imbues and pure externals — never a module, database, an adapter or a runtime."""
-workspace = ["cqrs", "unit-of-work", "authz"]
+the libraries it re-imbues and pure externals — never a module, database, an adapter or a runtime. \
+Its domain-safe half names only cqrs-core and unit-of-work-core; the `application` feature gates \
+the half that names the bus and authz host types, which a domain crate may not turn on."""
+workspace = ["cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core", "authz"]
 external = ["serde", "serde_json", "thiserror", "uuid", "time", "async-trait"]
 dev_external = ["pretty_assertions"]
 probe = { path = "crates/kernel", dependency = "database" }
@@ -149,9 +153,16 @@ path = "crates/libs/cqrs"
 package = "cqrs"
 message = """
 The cqrs library (= @effect-server-utils/cqrs) knows nothing of this application: no kernel, no \
-module, no database. It may lean on a runtime and serde for its transport and buses."""
-external = ["serde", "serde_json", "thiserror", "tokio", "futures", "tracing", "async-trait", "uuid", "time"]
-dev_external = ["pretty_assertions", "tokio"]
+module, no database. It may lean on a runtime and serde for its transport and buses, and re-export \
+cqrs-core's vocabulary. opentelemetry and tracing-opentelemetry parent a dispatch's span on the \
+caller's trace context (ADR-0012), so they are its own; the OTEL SDK and a subscriber are test-only, \
+to assert those spans."""
+workspace = ["cqrs-core"]
+external = [
+  "serde", "serde_json", "thiserror", "tokio", "futures", "tracing", "async-trait", "uuid", "time",
+  "opentelemetry", "tracing-opentelemetry",
+]
+dev_external = ["pretty_assertions", "tokio", "opentelemetry_sdk", "tracing-subscriber"]
 probe = { path = "crates/libs/cqrs", dependency = "kernel" }
 
 [[crate]]
@@ -161,9 +172,10 @@ package = "unit-of-work"
 message = """
 The unit-of-work library (= @effect-server-utils/unit-of-work) knows nothing of this application \
 and no database driver: the server supplies the TransactionDriver. It may name cqrs (the \
-DeferralSink) and a runtime."""
-workspace = ["cqrs"]
-external = ["serde", "serde_json", "thiserror", "tokio", "futures", "tracing", "async-trait"]
+DeferralSink), unit-of-work-core (whose vocabulary it re-exports) and a runtime. uuid names the \
+envelope id of a durable outbox row."""
+workspace = ["cqrs", "unit-of-work-core"]
+external = ["serde", "serde_json", "thiserror", "tokio", "futures", "tracing", "async-trait", "uuid"]
 dev_workspace = ["cqrs"]
 dev_external = ["pretty_assertions", "tokio"]
 probe = { path = "crates/libs/unit-of-work", dependency = "database" }
@@ -182,15 +194,45 @@ dev_external = ["pretty_assertions", "tokio"]
 probe = { path = "crates/libs/authz", dependency = "kernel" }
 
 [[crate]]
+id = "lib-cqrs-core"
+path = "crates/libs/cqrs-core"
+package = "cqrs-core"
+message = """
+cqrs-core is the domain-safe half of cqrs (= the `domain-event.ts` re-export of globals/application/ddd): \
+the Event trait, Defect and Failure, which a domain crate may name. It depends on std, serde and \
+thiserror only — no runtime, no bus, no tracing — so naming it can never pull an adapter into the \
+domain."""
+external = ["serde", "thiserror"]
+dev_external = ["pretty_assertions", "serde_json"]
+probe = { path = "crates/libs/cqrs-core", dependency = "tokio" }
+
+
+[[crate]]
+id = "lib-unit-of-work-core"
+path = "crates/libs/unit-of-work-core"
+package = "unit-of-work-core"
+message = """
+unit-of-work-core is the domain-safe half of unit-of-work (= the `persistence-unavailable.ts` \
+re-export): PersistenceUnavailable and the failure vocabulary a repository port returns. It depends \
+on std, serde and thiserror only, and on cqrs-core at most."""
+workspace = ["cqrs-core"]
+external = ["serde", "thiserror"]
+dev_external = ["pretty_assertions", "serde_json"]
+probe = { path = "crates/libs/unit-of-work-core", dependency = "cqrs" }
+
+
+[[crate]]
 id = "database"
 path = "crates/database"
 package = "database"
 message = """
 database (= @org/database, server half) is the only crate that names the Postgres driver and its \
-pool. It knows no module and no HTTP: everything else speaks its client and row-decoding helpers."""
+pool. It knows no module and no HTTP: everything else speaks its client and row-decoding helpers. \
+bytes is the driver's parameter-encoding buffer (ToSql) and url parses DATABASE_URL into the pool \
+config — both are the driver's own vocabulary, not a new concern."""
 workspace = ["unit-of-work"]
 external = [
-  "tokio-postgres", "deadpool-postgres", "tokio-postgres-rustls", "rustls", "webpki-roots",
+  "tokio-postgres", "deadpool-postgres", "tokio-postgres-rustls", "rustls", "webpki-roots", "bytes", "url",
   "serde", "serde_json", "thiserror", "uuid", "time", "tokio", "tracing", "futures", "async-trait",
 ]
 dev_external = ["pretty_assertions", "tokio"]
@@ -335,6 +377,20 @@ probe = { path = "crates/kernel" }
 # ─── layout: what each folder admits (deny-by-default) ───────────────────────────────────────
 # A folder is described by the most literal [[folder]] path that matches it. `files` and
 # `folders` are globs over the child's own name; anything not listed is refused.
+
+[[crate_feature]]
+id = "domain-kernel-without-application"
+crates = "crates/modules/*/domain"
+dependency = "kernel"
+forbid = ["application"]
+message = """
+A domain crate names the kernel's domain-safe half only. The kernel's `application` feature turns on \
+the DomainEventBus alias and the authz host types, which name cqrs and authz — through it a domain \
+would reach the bus that ADR-0007 keeps out of it. Take `kernel` without the feature (and with \
+`default-features = false` if a default turns it on); a use case that needs the bus lives in the \
+application crate."""
+probe = { path = "crates/modules/todos/domain", features = ["application"] }
+
 
 [[folder]]
 id = "modules-root"
@@ -1120,7 +1176,8 @@ id = "bus-factories-at-composition-roots"
 from = ["crates/modules/**"]
 deny = [
   "cqrs::**::make_command_bus", "cqrs::**::make_query_bus", "cqrs::**::merge_dispatch_tables",
-  "cqrs::**::make_event_bus", "cqrs::**::make_unhandled_failures", "unit_of_work::**::make_unit_of_work",
+  "cqrs::**::EventBusBuilder", "cqrs::**::make_unhandled_failures",
+  "unit_of_work::**::make_unit_of_work", "unit_of_work::**::make_durable_unit_of_work",
 ]
 message = """
 Building a bus takes the WHOLE routing table, so only a composition root (app, test-support, \

@@ -37,6 +37,8 @@ pub enum Mutation {
         crate_dir: String,
         dependency: String,
         dev: bool,
+        /// Features the new edge enables (`default-features` stays on).
+        features: Vec<String>,
     },
     RenameWorkspaceDependency {
         crate_dir: String,
@@ -307,6 +309,7 @@ impl Engine {
             lints_workspace: true,
             deps,
             roots: Vec::new(),
+            features: BTreeMap::new(),
         };
         match mutation {
             Mutation::WriteFile { path, content } => match path.strip_suffix('/') {
@@ -317,12 +320,15 @@ impl Engine {
                 crate_dir,
                 dependency,
                 dev,
+                features,
             } => {
                 let dep = DepInfo {
                     name: dependency.clone(),
                     kind: if *dev { DepKind::Dev } else { DepKind::Normal },
                     workspace: self.shared.is_workspace_name(dependency),
                     rename: None,
+                    features: features.clone(),
+                    default_features: true,
                 };
                 workspace.crates.push(synthetic(crate_dir, vec![dep]));
             }
@@ -335,6 +341,8 @@ impl Engine {
                     kind: DepKind::Normal,
                     workspace: true,
                     rename: Some(format!("{}_alias", dependency.replace('-', "_"))),
+                    features: Vec::new(),
+                    default_features: true,
                 };
                 workspace.crates.push(synthetic(crate_dir, vec![dep]));
             }

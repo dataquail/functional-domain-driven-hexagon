@@ -45,9 +45,12 @@ fn module_crate(dir: &str, name: &str, deps: &[(&str, bool)]) -> CrateInfo {
                 kind: DepKind::Normal,
                 workspace: *workspace,
                 rename: None,
+                features: Vec::new(),
+                default_features: true,
             })
             .collect(),
         roots: Vec::new(),
+        features: std::collections::BTreeMap::new(),
     }
 }
 

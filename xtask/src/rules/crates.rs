@@ -1,11 +1,20 @@
 use crate::engine::{Cx, Finding, Mutation, Rule};
-use crate::manifest::{CrateCheck, CrateCheckKind, CrateKind, Manifest};
+use crate::manifest::{CrateCheck, CrateCheckKind, CrateFeatureRule, CrateKind, Manifest};
 use crate::pattern::{Pattern, render};
 use crate::syntax::has_inner_forbid_unsafe;
 use crate::tree::{basename, parent_of};
 use crate::workspace::{DepKind, manifest_line};
 
-pub fn compile(manifest: &Manifest, _errors: &mut Vec<String>, rules: &mut Vec<Box<dyn Rule>>) {
+pub fn compile(manifest: &Manifest, errors: &mut Vec<String>, rules: &mut Vec<Box<dyn Rule>>) {
+    for rule in &manifest.crate_feature {
+        match Pattern::path(&rule.crates) {
+            Ok(crates) => rules.push(Box::new(FeatureRule {
+                rule: rule.clone(),
+                crates,
+            })),
+            Err(error) => errors.push(format!("[{}] {error}", rule.id)),
+        }
+    }
     for kind in &manifest.crates {
         rules.push(Box::new(KindRule { kind: kind.clone() }));
     }
@@ -122,6 +131,7 @@ impl Rule for KindRule {
             crate_dir: self.kind.probe.path.clone(),
             dependency: self.kind.probe.dependency.clone(),
             dev: self.kind.probe.dev,
+            features: Vec::new(),
         }
     }
 }
@@ -253,6 +263,83 @@ impl Rule for CheckRule {
                 crate_dir,
                 content: "pub fn probe() {}\n".to_owned(),
             },
+        }
+    }
+}
+
+/// A dependency a crate may take only with some features off (the kernel's `application` half).
+struct FeatureRule {
+    rule: CrateFeatureRule,
+    crates: Pattern,
+}
+
+impl Rule for FeatureRule {
+    fn id(&self) -> &str {
+        &self.rule.id
+    }
+
+    fn family(&self) -> &'static str {
+        "crate-feature"
+    }
+
+    fn check(&self, cx: &Cx<'_>, out: &mut Vec<Finding>) {
+        let target = cx
+            .workspace
+            .crates
+            .iter()
+            .find(|info| info.name == self.rule.dependency);
+        for info in cx
+            .workspace
+            .crates
+            .iter()
+            .filter(|info| self.crates.is_match(&info.dir))
+        {
+            for dep in info
+                .deps
+                .iter()
+                .filter(|dep| dep.name == self.rule.dependency)
+            {
+                for feature in &self.rule.forbid {
+                    let explicit = dep.features.iter().any(|enabled| enabled == feature);
+                    let implied = target.is_some_and(|target| {
+                        target.enables(&dep.features, dep.default_features, feature)
+                    });
+                    if explicit || implied {
+                        out.push(Finding {
+                            file: format!("{}/Cargo.toml", info.dir),
+                            line: manifest_line(&info.manifest, &dep.name),
+                            rule: self.rule.id.clone(),
+                            detail: format!(
+                                "`{}` takes `{}` with its `{feature}` feature on{}",
+                                info.name,
+                                dep.name,
+                                if explicit {
+                                    ""
+                                } else {
+                                    " (through its default features)"
+                                }
+                            ),
+                            message: self.rule.message.clone(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    fn selects(&self, cx: &Cx<'_>) -> bool {
+        cx.workspace.crates.iter().any(|info| {
+            self.crates.is_match(&info.dir)
+                && info.deps.iter().any(|dep| dep.name == self.rule.dependency)
+        })
+    }
+
+    fn probe(&self) -> Mutation {
+        Mutation::AddDependency {
+            crate_dir: self.rule.probe.path.clone(),
+            dependency: self.rule.dependency.clone(),
+            dev: false,
+            features: self.rule.probe.features.clone(),
         }
     }
 }

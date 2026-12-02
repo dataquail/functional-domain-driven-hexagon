@@ -43,9 +43,11 @@ fn depend(crate_dir: &str, dependency: &str) -> Mutation {
         crate_dir: crate_dir.to_owned(),
         dependency: dependency.to_owned(),
         dev: false,
+        features: Vec::new(),
     }
 }
 
+const DOMAIN: &str = "crates/modules/todos/domain";
 const QUERY: &str = "crates/modules/todos/application/src/queries/find_todo/handler.rs";
 const HANDLER_HEAD: &str = "pub fn find_todo_handler() {}\n";
 
@@ -268,6 +270,47 @@ pub fn table() -> Vec<Case> {
             name: "an imports crate takes another module's exports",
             mutations: vec![],
             expect: vec![Allows("module-imports"), DenyAllows],
+        },
+        Case {
+            name: "a domain names the kernel, cqrs-core and unit-of-work-core",
+            mutations: vec![],
+            expect: vec![
+                Allows("module-domain"),
+                Allows("domain-kernel-without-application"),
+            ],
+        },
+        Case {
+            name: "a domain takes unit-of-work, not its core",
+            mutations: vec![depend(DOMAIN, "unit-of-work")],
+            expect: vec![Refuses("module-domain")],
+        },
+        Case {
+            name: "a domain turns the kernel's application feature on through its defaults",
+            mutations: vec![write(
+                "crates/kernel/Cargo.toml",
+                "[package]\nname = \"kernel\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\
+                 license = \"MIT\"\npublish = false\n\n[features]\ndefault = [\"full\"]\n\
+                 full = [\"application\"]\napplication = []\n\n[lints]\nworkspace = true\n",
+            )],
+            expect: vec![Refuses("domain-kernel-without-application")],
+        },
+        Case {
+            name: "an application crate turns the kernel's application feature on",
+            mutations: vec![Mutation::AddDependency {
+                crate_dir: "crates/modules/todos/application".to_owned(),
+                dependency: "kernel".to_owned(),
+                dev: false,
+                features: vec!["application".to_owned()],
+            }],
+            expect: vec![
+                Allows("domain-kernel-without-application"),
+                Allows("module-application"),
+            ],
+        },
+        Case {
+            name: "cqrs-core takes a runtime",
+            mutations: vec![depend("crates/libs/cqrs-core", "tokio")],
+            expect: vec![Refuses("lib-cqrs-core")],
         },
     ]
 }
@@ -565,6 +608,7 @@ pub fn plant_on_disk(root: &Path, mutation: &Mutation) -> Result<(), String> {
             crate_dir,
             dependency,
             dev,
+            features,
         } => {
             let target = crate_path(root, dependency)?;
             edit_manifest(&root.join(crate_dir).join("Cargo.toml"), |table| {
@@ -573,8 +617,18 @@ pub fn plant_on_disk(root: &Path, mutation: &Mutation) -> Result<(), String> {
                 } else {
                     "dependencies"
                 };
-                dependency_table(table, key)?
-                    .insert(dependency.clone(), path_dependency(&target, None));
+                let mut entry = path_dependency(&target, None);
+                if !features.is_empty()
+                    && let Some(inline) = entry.as_table_mut()
+                {
+                    inline.insert(
+                        "features".to_owned(),
+                        toml::Value::Array(
+                            features.iter().cloned().map(toml::Value::String).collect(),
+                        ),
+                    );
+                }
+                dependency_table(table, key)?.insert(dependency.clone(), entry);
                 Ok(())
             })
         }

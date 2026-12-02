@@ -15,6 +15,8 @@ pub struct Manifest {
     #[serde(default)]
     pub crate_check: Vec<CrateCheck>,
     #[serde(default)]
+    pub crate_feature: Vec<CrateFeatureRule>,
+    #[serde(default)]
     pub folder: Vec<FolderRule>,
     #[serde(default)]
     pub mod_tree: Vec<ModTreeRule>,
@@ -58,6 +60,26 @@ pub struct CrateProbe {
     pub dependency: String,
     #[serde(default)]
     pub dev: bool,
+}
+
+/// Crates at `crates` may depend on `dependency`, but never with any of `forbid` turned on —
+/// explicitly or through its default features.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrateFeatureRule {
+    pub id: String,
+    pub crates: String,
+    pub dependency: String,
+    pub forbid: Vec<String>,
+    pub message: String,
+    pub probe: CrateFeatureProbe,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrateFeatureProbe {
+    pub path: String,
+    pub features: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

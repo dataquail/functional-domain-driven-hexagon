@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use cargo_metadata::{DependencyKind, MetadataCommand};
@@ -26,6 +26,9 @@ pub struct DepInfo {
     pub kind: DepKind,
     pub workspace: bool,
     pub rename: Option<String>,
+    /// The features this dependency edge enables explicitly.
+    pub features: Vec<String>,
+    pub default_features: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -38,6 +41,31 @@ pub struct CrateInfo {
     pub deps: Vec<DepInfo>,
     /// Repo-relative paths of every target's root source file.
     pub roots: Vec<String>,
+    /// The crate's `[features]` table.
+    pub features: BTreeMap<String, Vec<String>>,
+}
+
+impl CrateInfo {
+    /// Whether enabling `requested` (plus `default`, when `default_features`) turns `feature` on,
+    /// following `[features]` entries transitively.
+    pub fn enables(&self, requested: &[String], default_features: bool, feature: &str) -> bool {
+        let mut pending: Vec<String> = requested.to_vec();
+        if default_features {
+            pending.push("default".to_owned());
+        }
+        let mut seen = BTreeSet::new();
+        while let Some(next) = pending.pop() {
+            if next == feature {
+                return true;
+            }
+            if seen.insert(next.clone())
+                && let Some(implied) = self.features.get(&next)
+            {
+                pending.extend(implied.iter().filter(|entry| !entry.contains('/')).cloned());
+            }
+        }
+        false
+    }
 }
 
 #[derive(Debug, Default, Clone)]
@@ -86,6 +114,8 @@ impl Workspace {
                     },
                     workspace: dependency.path.is_some() && members.contains(&dependency.name),
                     rename: dependency.rename.clone(),
+                    features: dependency.features.clone(),
+                    default_features: dependency.uses_default_features,
                 })
                 .collect();
             let roots = package
@@ -100,6 +130,11 @@ impl Workspace {
                 manifest,
                 deps,
                 roots,
+                features: package
+                    .features
+                    .iter()
+                    .map(|(name, implied)| (name.clone(), implied.clone()))
+                    .collect(),
             });
         }
         crates.sort_by(|a, b| a.dir.cmp(&b.dir));
@@ -132,6 +167,30 @@ pub fn manifest_line(manifest: &str, dependency: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn enables_follows_features_and_defaults() {
+        let info = CrateInfo {
+            name: "kernel".to_owned(),
+            dir: "crates/kernel".to_owned(),
+            manifest: String::new(),
+            lints_workspace: true,
+            deps: Vec::new(),
+            roots: Vec::new(),
+            features: BTreeMap::from([
+                ("default".to_owned(), vec!["full".to_owned()]),
+                (
+                    "full".to_owned(),
+                    vec!["application".to_owned(), "dep:cqrs".to_owned()],
+                ),
+                ("application".to_owned(), Vec::new()),
+            ]),
+        };
+        assert!(info.enables(&[], true, "application"));
+        assert!(!info.enables(&[], false, "application"));
+        assert!(info.enables(&["application".to_owned()], false, "application"));
+        assert!(!info.enables(&["other".to_owned()], false, "application"));
+    }
 
     #[test]
     fn lints_workspace_reads_the_lints_table() {

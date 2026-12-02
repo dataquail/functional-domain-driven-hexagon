@@ -19,7 +19,7 @@ fallback if cargo-pup could not run here.
 Three tools, one policy file, one proof gate:
 
 - **`crates/architecture.toml`** is the Rust manifest, read by `cargo xtask arch`. It is data: every rule has an
-  `id`, a didactic `message` (what to do) and a `probe` it must refuse. 108 rules today.
+  `id`, a didactic `message` (what to do) and a `probe` it must refuse. 111 rules today.
 - **`cargo xtask arch`** (syn, walkdir, globset, toml, cargo_metadata) checks the real tree and prints
   `error[rule]: … --> file:line = help: message`, exiting non-zero. It compiles the manifest and runs every rule
   against its own probe in memory first; a rule that does not refuse its probe stops the run (anti-vacuity, as
@@ -31,7 +31,7 @@ Three tools, one policy file, one proof gate:
   `cargo metadata`, parse — asserting the rule fires; then a hand-written table of allowed cases, the gaps a weaker
   tool would leave, and cargo-deny's bans run against the same fixture with the real `deny.toml`. It also fails if
   the fixture baseline is not clean, or if any rule selects nothing in the fixture (goodbones' "vacant"). Today:
-  **128 refused, 20 allowed**.
+  **134 refused, 24 allowed**.
 - `pnpm lint:rust-architecture` = `cargo xtask arch && cargo deny --log-level error check`;
   `pnpm lint:rust-probes` = `cargo xtask arch-probes`; both are in `pnpm check:rust`.
 
@@ -80,11 +80,30 @@ this check found a Phase-0 bug: the root `exclude = ["crates/libs", "crates/modu
 `crates/libs/*` and `crates/modules/*/*` member globs (no cqrs, unit-of-work or authz in `cargo metadata`). The
 members are now listed explicitly and `workspace-member` refuses any Cargo.toml under `crates/` that is not one.
 
+### The domain-safe halves: cqrs-core, unit-of-work-core, and the kernel's `application` feature
+
+ADR-0007 keeps the bus out of the domain while letting it name the event vocabulary; in TypeScript that was
+`globals/application/ddd/` re-exporting the libraries' domain-safe modules. Here the split is in the crate graph:
+`cqrs-core` and `unit-of-work-core` hold the Event trait, Defect, Failure and PersistenceUnavailable on std, serde and
+thiserror alone (their kinds admit nothing else), and a module's domain may name them, never `cqrs` or `unit-of-work`.
+The kernel's bus alias and authz host types sit behind its `application` feature, and `[[crate_feature]]
+domain-kernel-without-application` refuses a domain crate that turns it on — explicitly or through the kernel's
+default features, followed transitively through `[features]`.
+
+### Allowances the libraries widened, with reasons
+
+The first real crates asked for externals the Phase-1 allowlists did not grant; each was widened in its kind's
+message rather than silently: database takes `bytes` (the driver's `ToSql` buffer) and `url` (parsing
+`DATABASE_URL`); cqrs takes `opentelemetry` and `tracing-opentelemetry` to parent a dispatch span on the caller's
+trace context, with the OTEL SDK and `tracing-subscriber` as dev-only; unit-of-work takes `uuid` for outbox envelope
+ids. Crate roots include integration-test targets, so `crates/contracts/tests/golden.rs` carries
+`#![forbid(unsafe_code)]` as well.
+
 ### goodbones → Rust
 
 | goodbones family / rule group                                                                | Rust enforcement                                                                                                                                                                                   |
 | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `imports` between tiers and modules (allowlists, `{module}`, `reset`)                        | the crate graph + `[[crate]]` kinds (19): per-kind workspace/external/dev allowlists, deny-by-default, `{module}` captured; package named `{module}-<tier>`                                        |
+| `imports` between tiers and modules (allowlists, `{module}`, `reset`)                        | the crate graph + `[[crate]]` kinds (21): per-kind workspace/external/dev allowlists, deny-by-default, `{module}` captured; package named `{module}-<tier>`                                        |
 | `importedBy` (exports only by imports, module only by module/app, platform by roots)         | the dependent side's allowlist (deny-by-default) + `deny.toml` `wrappers` for the enumerated modules                                                                                               |
 | `imports` inside a tier (queries-isolation, commands, sagas, policies, acl, events)          | `[[uses]]` (16): queries/policies read models only, commands/event handlers no `database`, sagas bus-only, `-imports` only in `acl/` and `events/`, endpoints reach use cases, subdomain isolation |
 | `members` (repository vocabulary)                                                            | `[[surface]] trait-methods` (`repository-vocabulary`)                                                                                                                                              |
@@ -123,8 +142,9 @@ members are now listed explicitly and `workspace-member` refuses any Cargo.toml 
 
 - A new module needs no edit to any policy file: its crates fall under the `{module}` kinds and folder rules as they
   appear. A new module name needs one line per ban in `deny.toml` (the xtask already covers it).
-- The cqrs, unit-of-work and platform-infra names some rules reference (`make_command_bus`, `*_live` modules) are
-  this ADR's guess at APIs other phases design; Phase 2 reconciles them, and the probes keep each rule armed.
+- `bus-factories-at-composition-roots` names the libraries' real factories (`make_command_bus`, `make_query_bus`,
+  `merge_dispatch_tables`, `EventBusBuilder`, `make_unhandled_failures`, `make_unit_of_work`,
+  `make_durable_unit_of_work`); the platform-infra `*_live` names are still a guess Phase 2 reconciles.
 - `arch-probes` needs cargo-deny installed (`cargo install --locked cargo-deny`) and takes about fifteen seconds.
 - Allowlists are deliberately tight for module crates and generous for platform crates; widening one is an edit to
   `crates/architecture.toml`, in review.

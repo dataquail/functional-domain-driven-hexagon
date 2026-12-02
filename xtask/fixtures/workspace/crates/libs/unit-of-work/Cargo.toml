@@ -5,5 +5,8 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[dependencies]
+unit-of-work-core = { path = "../unit-of-work-core" }
+
 [lints]
 workspace = true

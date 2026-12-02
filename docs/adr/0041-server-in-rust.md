@@ -23,8 +23,11 @@ translates, the third-party crates, how each goodbones rule family is enforced, 
 
 Phase 0 established the skeleton:
 
-- A virtual workspace whose `members` are globs (`crates/*`, `crates/libs/*`, `crates/modules/*/*`, `xtask`), so a new
-  crate never edits the root manifest. Cargo refuses a member glob that matches nothing, so
+- A virtual workspace whose `members` list each top-level crate under `crates/` by name and glob the two families
+  (`crates/libs/*`, `crates/modules/*/*`), plus `xtask`, with no `exclude`: a bare `crates/*` glob would match the
+  `libs/` and `modules/` folders themselves, and excluding them drops their globs' members too. A new library or
+  module crate never edits the root manifest; a new top-level crate does, and `cargo xtask arch` refuses a Cargo.toml
+  under `crates/` that is not a member (ADR-0042). Cargo refuses a member glob that matches nothing, so
   `crates/modules/.keep/README.md` holds the module glob open until the first module exists.
 - The toolchain is pinned in `rust-toolchain.toml`; every third-party crate is pinned exactly in
   `[workspace.dependencies]`, with rustls wherever TLS is involved and no openssl in the graph.
