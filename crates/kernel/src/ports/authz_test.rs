@@ -7,6 +7,7 @@ use authz::{
 
 use crate::ddd::UserId;
 use crate::ports::{Action, AppAuthz, CurrentUser, Forbidden};
+use crate::ready_executor::block_on;
 
 struct Platform;
 
@@ -39,21 +40,15 @@ fn has_permissions() -> HasPermissions<AppAuthz> {
     )
 }
 
-#[tokio::test]
-async fn a_denial_is_the_hosts_forbidden_naming_resource_and_action() {
+#[test]
+fn a_denial_is_the_hosts_forbidden_naming_resource_and_action() {
     let permissions = has_permissions();
-    assert!(
-        permissions
-            .has_permissions::<Platform>(&caller(ADMIN), Action::Update)
-            .await
-            .is_ok()
-    );
-    let denied = permissions
-        .has_permissions::<Platform>(
-            &caller("00000000-0000-0000-0000-000000000002"),
-            Action::Update,
-        )
-        .await;
+    let allowed = block_on(permissions.has_permissions::<Platform>(&caller(ADMIN), Action::Update));
+    assert!(allowed.is_ok());
+    let denied = block_on(permissions.has_permissions::<Platform>(
+        &caller("00000000-0000-0000-0000-000000000002"),
+        Action::Update,
+    ));
     assert!(matches!(
         denied,
         Err(AuthzError::Denied(Forbidden { message })) if message == "Not permitted: Platform.update"

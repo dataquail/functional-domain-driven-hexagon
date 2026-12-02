@@ -25,6 +25,5 @@ unit-of-work-core = { path = "../libs/unit-of-work-core" }
 uuid.workspace = true
 
 [dev-dependencies]
-tokio.workspace = true
 pretty_assertions.workspace = true
 serde_json.workspace = true

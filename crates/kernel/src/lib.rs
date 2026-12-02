@@ -7,3 +7,6 @@ pub mod ports;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+
+#[cfg(test)]
+mod ready_executor;

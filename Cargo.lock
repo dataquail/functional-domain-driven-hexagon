@@ -1078,7 +1078,6 @@ dependencies = [
  "serde_json",
  "thiserror",
  "time",
- "tokio",
  "unit-of-work-core",
  "uuid",
 ]
