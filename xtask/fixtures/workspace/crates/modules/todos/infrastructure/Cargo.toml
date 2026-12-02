@@ -1,0 +1,18 @@
+[package]
+name = "todos-infrastructure"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+todos-domain = { path = "../domain" }
+todos-application = { path = "../application" }
+todos-imports = { path = "../imports" }
+kernel = { path = "../../../../crates/kernel" }
+database = { path = "../../../../crates/database" }
+cqrs = { path = "../../../../crates/libs/cqrs" }
+reqwest = { path = "../../../../vendor/reqwest" }
+
+[lints]
+workspace = true

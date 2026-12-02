@@ -1,0 +1,12 @@
+[package]
+name = "platform-infra"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+axum = { path = "../../vendor/axum" }
+
+[lints]
+workspace = true

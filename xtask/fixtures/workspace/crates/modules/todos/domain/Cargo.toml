@@ -1,0 +1,12 @@
+[package]
+name = "todos-domain"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+kernel = { path = "../../../../crates/kernel" }
+
+[lints]
+workspace = true
