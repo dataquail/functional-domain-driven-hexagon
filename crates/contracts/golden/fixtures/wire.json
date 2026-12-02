@@ -1,0 +1,486 @@
+[
+  {
+    "name": "success array",
+    "method": "GET",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71\",\"title\":\"Write the Rust mirror\",\"completed\":false}]"
+  },
+  {
+    "name": "success object",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71\",\"title\":\"x\",\"completed\":false}",
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "success void",
+    "method": "DELETE",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "success void on a public post",
+    "method": "POST",
+    "path": "/webhooks/stripe",
+    "body": "",
+    "status": 200,
+    "contentType": null
+  },
+  {
+    "name": "success with no payload declared and no body",
+    "method": "POST",
+    "path": "/cli/device/start",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"device_code\":\"dc\",\"user_code\":\"ABCD-2345\",\"verification_uri\":\"https://app.example.com/device\",\"verification_uri_complete\":\"https://app.example.com/device?code=ABCD-2345\",\"interval\":5,\"expires_in\":600}"
+  },
+  {
+    "name": "no credential",
+    "method": "GET",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "status": 401,
+    "contentType": "application/json",
+    "body": "{\"_tag\":\"Unauthorized\",\"message\":\"\"}"
+  },
+  {
+    "name": "auth store down",
+    "method": "GET",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer down" },
+    "status": 503,
+    "contentType": "application/json",
+    "body": "{\"_tag\":\"ServiceUnavailable\",\"message\":\"Auth store is unavailable\"}"
+  },
+  {
+    "name": "auth runs before payload decoding",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "content-type": "application/json" },
+    "body": "{\"_tag\":\"Unauthorized\",\"message\":\"\"}",
+    "status": 401,
+    "contentType": "application/json"
+  },
+  {
+    "name": "auth runs before params decoding",
+    "method": "GET",
+    "path": "/users?page=0&pageSize=10",
+    "status": 401,
+    "contentType": "application/json",
+    "body": "{\"_tag\":\"Unauthorized\",\"message\":\"\"}"
+  },
+  {
+    "name": "declared contract error",
+    "method": "PUT",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71",
+    "headers": {
+      "authorization": "Bearer ok",
+      "content-type": "application/json",
+      "x-probe": "fail:TodoNotFoundError|Todo not found"
+    },
+    "body": "{\"_tag\":\"TodoNotFoundError\",\"message\":\"Todo not found\"}",
+    "status": 404,
+    "contentType": "application/json"
+  },
+  {
+    "name": "declared generic error without message",
+    "method": "POST",
+    "path": "/auth/device/approve",
+    "headers": {
+      "authorization": "Bearer ok",
+      "content-type": "application/json",
+      "x-probe": "fail:NotFound"
+    },
+    "body": "{\"_tag\":\"NotFound\",\"message\":\"\"}",
+    "status": 404,
+    "contentType": "application/json"
+  },
+  {
+    "name": "declared generic error with message",
+    "method": "GET",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "x-probe": "fail:Forbidden|Not a member" },
+    "status": 403,
+    "contentType": "application/json",
+    "body": "{\"_tag\":\"Forbidden\",\"message\":\"Not a member\"}"
+  },
+  {
+    "name": "declared error with extra fields",
+    "method": "DELETE",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70",
+    "headers": {
+      "authorization": "Bearer ok",
+      "x-probe": "fail:OrganizationNotFoundError|Organization not found"
+    },
+    "status": 404,
+    "contentType": "application/json",
+    "body": "{\"_tag\":\"OrganizationNotFoundError\",\"organizationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"message\":\"Organization not found\"}"
+  },
+  {
+    "name": "defect",
+    "method": "GET",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "x-probe": "defect" },
+    "status": 500,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "undeclared typed failure",
+    "method": "GET",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "x-probe": "undeclared" },
+    "status": 500,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "payload fails its schema",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "",
+    "status": 400,
+    "contentType": null
+  },
+  {
+    "name": "payload is not json",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "",
+    "status": 400,
+    "contentType": null
+  },
+  {
+    "name": "payload is empty",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "",
+    "status": 400,
+    "contentType": null
+  },
+  {
+    "name": "payload without content-type",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok" },
+    "body": "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71\",\"title\":\"x\",\"completed\":false}",
+    "untypedBody": true,
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "payload is trimmed before it is checked",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71\",\"title\":\"padded\",\"completed\":false}",
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "payload type mismatch",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "",
+    "status": 400,
+    "contentType": null
+  },
+  {
+    "name": "payload is a json array",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "",
+    "status": 400,
+    "contentType": null
+  },
+  {
+    "name": "payload is json null",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "",
+    "status": 400,
+    "contentType": null
+  },
+  {
+    "name": "optional payload key sent as null",
+    "method": "POST",
+    "path": "/auth/tokens",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f75\",\"token\":\"pat_abc\",\"prefix\":\"pat_a\",\"expiresAt\":null}",
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "integral float accepted as an int",
+    "method": "POST",
+    "path": "/auth/tokens",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f75\",\"token\":\"pat_abc\",\"prefix\":\"pat_a\",\"expiresAt\":null}",
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "payload on a payload-less endpoint is ignored",
+    "method": "POST",
+    "path": "/cli/device/start",
+    "headers": { "content-type": "application/json" },
+    "body": "{\"device_code\":\"dc\",\"user_code\":\"ABCD-2345\",\"verification_uri\":\"https://app.example.com/device\",\"verification_uri_complete\":\"https://app.example.com/device?code=ABCD-2345\",\"interval\":5,\"expires_in\":600}",
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "percent-encoded path param",
+    "method": "POST",
+    "path": "/invitations/a%20b%2Fc/accept",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"organizationId\":\"a b/c\"}"
+  },
+  {
+    "name": "path param with a plus",
+    "method": "POST",
+    "path": "/invitations/a+b/accept",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"organizationId\":\"a+b\"}"
+  },
+  {
+    "name": "query echo",
+    "method": "GET",
+    "path": "/users?page=%2B3&pageSize=0x0a",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"users\":[],\"page\":3,\"pageSize\":10,\"total\":0}"
+  },
+  {
+    "name": "query empty value",
+    "method": "GET",
+    "path": "/users?page=&pageSize=10",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 400,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "query plus as space",
+    "method": "GET",
+    "path": "/users?page=+4+&pageSize=10",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"users\":[],\"page\":4,\"pageSize\":10,\"total\":0}"
+  },
+  {
+    "name": "query flag absent",
+    "method": "GET",
+    "path": "/admin/orgs?page=1&pageSize=10",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"organizations\":[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"name\":\"includeDeleted=undefined\",\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"updatedAt\":\"2024-06-30T23:59:59.000Z\",\"deletedAt\":null}],\"page\":1,\"pageSize\":10,\"total\":1}"
+  },
+  {
+    "name": "query flag false",
+    "method": "GET",
+    "path": "/admin/orgs?page=1&pageSize=10&includeDeleted=false",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"organizations\":[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"name\":\"includeDeleted=false\",\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"updatedAt\":\"2024-06-30T23:59:59.000Z\",\"deletedAt\":null}],\"page\":1,\"pageSize\":10,\"total\":1}"
+  },
+  {
+    "name": "query flag empty",
+    "method": "GET",
+    "path": "/admin/orgs?page=1&pageSize=10&includeDeleted=",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 400,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "query key without a value",
+    "method": "GET",
+    "path": "/admin/orgs?page=1&pageSize=10&includeDeleted",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 400,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "payload with a charset content-type",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json; charset=utf-8" },
+    "body": "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71\",\"title\":\"x\",\"completed\":false}",
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "payload with an unsupported content-type",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "text/plain" },
+    "body": "Unsupported content-type: text/plain",
+    "status": 415,
+    "contentType": "text/plain"
+  },
+  {
+    "name": "payload with extra keys",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71\",\"title\":\"x\",\"completed\":false}",
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "empty-struct payload with no body",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/billing/subscriptions",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "",
+    "status": 400,
+    "contentType": null
+  },
+  {
+    "name": "empty-struct payload with {}",
+    "method": "POST",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/billing/subscriptions",
+    "headers": { "authorization": "Bearer ok", "content-type": "application/json" },
+    "body": "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f74\",\"organizationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"status\":\"active\",\"currentPeriodEnd\":\"2024-06-30T23:59:59.000Z\"}",
+    "status": 200,
+    "contentType": "application/json"
+  },
+  {
+    "name": "query fails its schema",
+    "method": "GET",
+    "path": "/users?page=0&pageSize=10",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 400,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "query missing a key",
+    "method": "GET",
+    "path": "/users?page=1",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 400,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "query repeated key",
+    "method": "GET",
+    "path": "/users?page=1&page=2&pageSize=10",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 400,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "query number formats",
+    "method": "GET",
+    "path": "/users?page=0x1&pageSize=%201e1%20",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"users\":[],\"page\":1,\"pageSize\":10,\"total\":0}"
+  },
+  {
+    "name": "query literal flag rejected",
+    "method": "GET",
+    "path": "/admin/orgs?page=1&pageSize=10&includeDeleted=yes",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 400,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "query literal flag accepted",
+    "method": "GET",
+    "path": "/admin/orgs?page=1&pageSize=10&includeDeleted=true",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"organizations\":[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"name\":\"includeDeleted=true\",\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"updatedAt\":\"2024-06-30T23:59:59.000Z\",\"deletedAt\":null}],\"page\":1,\"pageSize\":10,\"total\":1}"
+  },
+  {
+    "name": "query on an endpoint without one",
+    "method": "GET",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos?anything=1",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71\",\"title\":\"Write the Rust mirror\",\"completed\":false}]"
+  },
+  {
+    "name": "path param is not a uuid",
+    "method": "GET",
+    "path": "/orgs/not-a-uuid/todos",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f71\",\"title\":\"Write the Rust mirror\",\"completed\":false}]"
+  },
+  {
+    "name": "trailing slash on a prefixed root",
+    "method": "GET",
+    "path": "/users/?page=1&pageSize=10",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"users\":[],\"page\":1,\"pageSize\":10,\"total\":0}"
+  },
+  {
+    "name": "prefixed root without a slash",
+    "method": "GET",
+    "path": "/users?page=1&pageSize=10",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"users\":[],\"page\":1,\"pageSize\":10,\"total\":0}"
+  },
+  {
+    "name": "unknown route",
+    "method": "GET",
+    "path": "/nope",
+    "status": 404,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "known path, unknown method",
+    "method": "PATCH",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 404,
+    "contentType": null,
+    "body": ""
+  },
+  {
+    "name": "head on a get route",
+    "method": "HEAD",
+    "path": "/orgs/0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70/todos",
+    "headers": { "authorization": "Bearer ok" },
+    "status": 200,
+    "contentType": "application/json",
+    "body": ""
+  }
+]

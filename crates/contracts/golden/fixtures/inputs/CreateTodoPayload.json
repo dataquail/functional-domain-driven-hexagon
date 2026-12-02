@@ -1,0 +1,35 @@
+[
+  { "input": { "title": "Buy milk" }, "ok": true, "decoded": "{\"title\":\"Buy milk\"}" },
+  { "input": { "title": "  padded  " }, "ok": true, "decoded": "{\"title\":\"padded\"}" },
+  {
+    "input": { "title": "\t\n ﻿unicode-trimmed 　" },
+    "ok": true,
+    "decoded": "{\"title\":\"unicode-trimmed\"}"
+  },
+  { "input": { "title": "" }, "ok": true, "decoded": "{\"title\":\"\"}" },
+  {
+    "input": { "title": "" },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 1\n  at [\"title\"]"
+  },
+  {
+    "input": { "title": "   " },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 1\n  at [\"title\"]"
+  },
+  {
+    "input": { "title": "﻿ " },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 1\n  at [\"title\"]"
+  },
+  { "input": { "title": 1 }, "ok": false, "issue": "Expected string\n  at [\"title\"]" },
+  { "input": { "title": null }, "ok": false, "issue": "Expected string\n  at [\"title\"]" },
+  { "input": {}, "ok": false, "issue": "Missing key\n  at [\"title\"]" },
+  {
+    "input": { "title": "extra keys are ignored", "completed": true },
+    "ok": true,
+    "decoded": "{\"title\":\"extra keys are ignored\"}"
+  },
+  { "input": [], "ok": false, "issue": "Expected object" },
+  { "input": null, "ok": false, "issue": "Expected object" }
+]

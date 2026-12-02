@@ -1,0 +1,32 @@
+[
+  {
+    "input": { "page": "1", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "1", "pageSize": "10", "includeDeleted": "true" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"10\",\"includeDeleted\":\"true\"}"
+  },
+  {
+    "input": { "page": "1", "pageSize": "10", "includeDeleted": "false" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"10\",\"includeDeleted\":\"false\"}"
+  },
+  {
+    "input": { "page": "1", "pageSize": "10", "includeDeleted": "TRUE" },
+    "ok": false,
+    "issue": "Expected \"true\" | \"false\"\n  at [\"includeDeleted\"]"
+  },
+  {
+    "input": { "page": "1", "pageSize": "10", "includeDeleted": "" },
+    "ok": false,
+    "issue": "Expected \"true\" | \"false\"\n  at [\"includeDeleted\"]"
+  },
+  {
+    "input": { "page": "1", "pageSize": "10", "includeDeleted": ["true", "false"] },
+    "ok": false,
+    "issue": "Expected \"true\" | \"false\" | null\n  at [\"includeDeleted\"]"
+  }
+]

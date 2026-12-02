@@ -1,0 +1,13 @@
+[
+  { "input": { "title": " x " }, "ok": true, "decoded": "{\"title\":\"x\"}" },
+  {
+    "input": { "title": "" },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 1\n  at [\"title\"]"
+  },
+  {
+    "input": { "title": "　" },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 1\n  at [\"title\"]"
+  }
+]

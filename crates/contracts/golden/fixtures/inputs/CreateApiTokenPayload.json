@@ -1,0 +1,81 @@
+[
+  { "input": { "label": "CI" }, "ok": true, "decoded": "{\"label\":\"CI\"}" },
+  {
+    "input": { "label": "CI", "expiresInDays": 1 },
+    "ok": true,
+    "decoded": "{\"label\":\"CI\",\"expiresInDays\":1}"
+  },
+  {
+    "input": { "label": "CI", "expiresInDays": 3650 },
+    "ok": true,
+    "decoded": "{\"label\":\"CI\",\"expiresInDays\":3650}"
+  },
+  {
+    "input": { "label": "CI", "expiresInDays": 0 },
+    "ok": false,
+    "issue": "Expected a value greater than or equal to 1\n  at [\"expiresInDays\"]"
+  },
+  {
+    "input": { "label": "CI", "expiresInDays": 3651 },
+    "ok": false,
+    "issue": "Expected a value less than or equal to 3650\n  at [\"expiresInDays\"]"
+  },
+  {
+    "input": { "label": "CI", "expiresInDays": 30 },
+    "ok": true,
+    "decoded": "{\"label\":\"CI\",\"expiresInDays\":30}"
+  },
+  {
+    "input": { "label": "CI", "expiresInDays": 1000 },
+    "ok": true,
+    "decoded": "{\"label\":\"CI\",\"expiresInDays\":1000}"
+  },
+  {
+    "input": { "label": "CI", "expiresInDays": 1.5 },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"expiresInDays\"]"
+  },
+  {
+    "input": { "label": "CI", "expiresInDays": "30" },
+    "ok": false,
+    "issue": "Expected number | null\n  at [\"expiresInDays\"]"
+  },
+  {
+    "input": { "label": "CI", "expiresInDays": null },
+    "ok": true,
+    "decoded": "{\"label\":\"CI\",\"expiresInDays\":null}"
+  },
+  {
+    "input": { "label": "" },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 1\n  at [\"label\"]"
+  },
+  {
+    "input": {
+      "label": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"
+    },
+    "ok": true,
+    "decoded": "{\"label\":\"lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll\"}"
+  },
+  {
+    "input": {
+      "label": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"
+    },
+    "ok": false,
+    "issue": "Expected a value with a length of at most 255\n  at [\"label\"]"
+  },
+  {
+    "input": {
+      "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀l"
+    },
+    "ok": true,
+    "decoded": "{\"label\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀l\"}"
+  },
+  {
+    "input": {
+      "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "ok": false,
+    "issue": "Expected a value with a length of at most 255\n  at [\"label\"]"
+  }
+]

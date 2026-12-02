@@ -1,0 +1,18 @@
+[
+  { "input": { "userCode": "ABCD-2345" }, "ok": true, "decoded": "{\"userCode\":\"ABCD-2345\"}" },
+  {
+    "input": { "userCode": "" },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 1\n  at [\"userCode\"]"
+  },
+  {
+    "input": { "userCode": "cccccccccccccccccccccccccccccccc" },
+    "ok": true,
+    "decoded": "{\"userCode\":\"cccccccccccccccccccccccccccccccc\"}"
+  },
+  {
+    "input": { "userCode": "ccccccccccccccccccccccccccccccccc" },
+    "ok": false,
+    "issue": "Expected a value with a length of at most 32\n  at [\"userCode\"]"
+  }
+]

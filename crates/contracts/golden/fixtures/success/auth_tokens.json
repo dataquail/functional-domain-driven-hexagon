@@ -1,0 +1,5 @@
+[
+  "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f75\",\"token\":\"pat_abc123\",\"prefix\":\"pat_abc\",\"expiresAt\":\"2024-06-30T23:59:59.000Z\"}",
+  "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f75\",\"token\":\"pat_abc123\",\"prefix\":\"pat_abc\",\"expiresAt\":null}",
+  "[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f75\",\"label\":\"CI\",\"prefix\":\"pat_abc\",\"expiresAt\":null,\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"lastUsedAt\":\"2024-06-30T23:59:59.000Z\"},{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f75\",\"label\":\"laptop\",\"prefix\":\"pat_def\",\"expiresAt\":\"2024-06-30T23:59:59.000Z\",\"createdAt\":\"1970-01-01T00:00:00.000Z\",\"lastUsedAt\":\"2024-01-02T03:04:05.006Z\"}]"
+]

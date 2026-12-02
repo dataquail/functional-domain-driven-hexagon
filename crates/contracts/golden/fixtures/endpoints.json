@@ -1,0 +1,589 @@
+[
+  {
+    "api": "domain",
+    "group": "todos",
+    "name": "get",
+    "method": "GET",
+    "path": "/orgs/:orgId/todos",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "todos",
+    "name": "create",
+    "method": "POST",
+    "path": "/orgs/:orgId/todos",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "todos",
+    "name": "update",
+    "method": "PUT",
+    "path": "/orgs/:orgId/todos/:id",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "TodoNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "todos",
+    "name": "delete",
+    "method": "DELETE",
+    "path": "/orgs/:orgId/todos/:id",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "TodoNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "user",
+    "name": "find",
+    "method": "GET",
+    "path": "/users",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [{ "tag": "ServiceUnavailable", "status": 503 }]
+  },
+  {
+    "api": "domain",
+    "group": "user",
+    "name": "create",
+    "method": "POST",
+    "path": "/users",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "UserAlreadyExistsError", "status": 409 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "user",
+    "name": "delete",
+    "method": "DELETE",
+    "path": "/users/:id",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "UserNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "findMine",
+    "method": "GET",
+    "path": "/orgs",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [{ "tag": "ServiceUnavailable", "status": 503 }]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "create",
+    "method": "POST",
+    "path": "/orgs",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "SuperAdminCannotOwnOrganizationError", "status": 409 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "softDelete",
+    "method": "DELETE",
+    "path": "/orgs/:id",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "restore",
+    "method": "POST",
+    "path": "/orgs/:id/restore",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "OrganizationNotDeletedError", "status": 409 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "inviteUser",
+    "method": "POST",
+    "path": "/orgs/:orgId/invitations",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "revokeInvitation",
+    "method": "DELETE",
+    "path": "/orgs/:orgId/invitations/:invitationId",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "InvitationNotFoundError", "status": 404 },
+      { "tag": "InvitationGoneError", "status": 410 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "findInvitations",
+    "method": "GET",
+    "path": "/orgs/:orgId/invitations",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "resendInvitation",
+    "method": "POST",
+    "path": "/orgs/:orgId/invitations/:invitationId/resend",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "InvitationNotFoundError", "status": 404 },
+      { "tag": "InvitationGoneError", "status": 410 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "removeMember",
+    "method": "DELETE",
+    "path": "/orgs/:orgId/members/:userId",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "MembershipNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "findMembers",
+    "method": "GET",
+    "path": "/orgs/:orgId/members",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "promoteMember",
+    "method": "POST",
+    "path": "/orgs/:orgId/members/:userId/admin",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "OrganizationRoleConflictError", "status": 409 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "demoteMember",
+    "method": "DELETE",
+    "path": "/orgs/:orgId/members/:userId/admin",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "OrganizationNotFoundError", "status": 404 },
+      { "tag": "OrganizationRoleConflictError", "status": 409 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organization",
+    "name": "leave",
+    "method": "POST",
+    "path": "/orgs/:orgId/leave",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "MembershipNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "organizationAdmin",
+    "name": "findAll",
+    "method": "GET",
+    "path": "/admin/orgs",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "invitations",
+    "name": "accept",
+    "method": "POST",
+    "path": "/invitations/:token/accept",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "InvitationNotFoundError", "status": 404 },
+      { "tag": "InvitationGoneError", "status": 410 },
+      { "tag": "SuperAdminCannotOwnOrganizationError", "status": 409 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "auth",
+    "name": "login",
+    "method": "GET",
+    "path": "/auth/login",
+    "auth": false,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "InternalServerError", "status": 500 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "auth",
+    "name": "callback",
+    "method": "GET",
+    "path": "/auth/callback",
+    "auth": false,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Unauthorized", "status": 401 },
+      { "tag": "InternalServerError", "status": 500 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "auth",
+    "name": "logout",
+    "method": "GET",
+    "path": "/auth/logout",
+    "auth": false,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "InternalServerError", "status": 500 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "authSession",
+    "name": "me",
+    "method": "GET",
+    "path": "/auth/me",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [{ "tag": "ServiceUnavailable", "status": 503 }]
+  },
+  {
+    "api": "domain",
+    "group": "authTokens",
+    "name": "create",
+    "method": "POST",
+    "path": "/auth/tokens",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [{ "tag": "ServiceUnavailable", "status": 503 }]
+  },
+  {
+    "api": "domain",
+    "group": "authTokens",
+    "name": "list",
+    "method": "GET",
+    "path": "/auth/tokens",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [{ "tag": "ServiceUnavailable", "status": 503 }]
+  },
+  {
+    "api": "domain",
+    "group": "authTokens",
+    "name": "revoke",
+    "method": "DELETE",
+    "path": "/auth/tokens/:id",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "NotFound", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "authDevice",
+    "name": "approve",
+    "method": "POST",
+    "path": "/auth/device/approve",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "NotFound", "status": 404 },
+      { "tag": "Gone", "status": 410 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "billing",
+    "name": "startSubscription",
+    "method": "POST",
+    "path": "/orgs/:orgId/billing/subscriptions",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "BadGateway", "status": 502 },
+      { "tag": "SubscriptionAlreadyExistsError", "status": 409 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "billing",
+    "name": "getCurrentSubscription",
+    "method": "GET",
+    "path": "/orgs/:orgId/billing/subscriptions/current",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "SubscriptionNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "billing",
+    "name": "cancelSubscription",
+    "method": "DELETE",
+    "path": "/orgs/:orgId/billing/subscriptions/current",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "BadGateway", "status": 502 },
+      { "tag": "SubscriptionNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "domain",
+    "group": "billingWebhooks",
+    "name": "handleStripeWebhook",
+    "method": "POST",
+    "path": "/webhooks/stripe",
+    "auth": false,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Unauthorized", "status": 401 },
+      { "tag": "BadRequest", "status": 400 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "cli",
+    "group": "cliAuth",
+    "name": "deviceStart",
+    "method": "POST",
+    "path": "/cli/device/start",
+    "auth": false,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [{ "tag": "ServiceUnavailable", "status": 503 }]
+  },
+  {
+    "api": "cli",
+    "group": "cliAuth",
+    "name": "deviceToken",
+    "method": "POST",
+    "path": "/cli/device/token",
+    "auth": false,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "DeviceAuthorizationPending", "status": 400 },
+      { "tag": "DeviceTokenExpired", "status": 400 },
+      { "tag": "DeviceCodeNotFound", "status": 400 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "cli",
+    "group": "cliOrganization",
+    "name": "listMine",
+    "method": "GET",
+    "path": "/cli/orgs",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [{ "tag": "ServiceUnavailable", "status": 503 }]
+  },
+  {
+    "api": "cli",
+    "group": "cliTodos",
+    "name": "list",
+    "method": "GET",
+    "path": "/cli/orgs/:orgId/todos",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "cli",
+    "group": "cliTodos",
+    "name": "create",
+    "method": "POST",
+    "path": "/cli/orgs/:orgId/todos",
+    "auth": true,
+    "payload": true,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "cli",
+    "group": "cliTodos",
+    "name": "complete",
+    "method": "POST",
+    "path": "/cli/orgs/:orgId/todos/:id/complete",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": true }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "CliTodoNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  },
+  {
+    "api": "cli",
+    "group": "cliTodos",
+    "name": "remove",
+    "method": "DELETE",
+    "path": "/cli/orgs/:orgId/todos/:id",
+    "auth": true,
+    "payload": false,
+    "success": [{ "status": 200, "body": false }],
+    "errors": [
+      { "tag": "Forbidden", "status": 403 },
+      { "tag": "CliTodoNotFoundError", "status": 404 },
+      { "tag": "ServiceUnavailable", "status": 503 }
+    ]
+  }
+]

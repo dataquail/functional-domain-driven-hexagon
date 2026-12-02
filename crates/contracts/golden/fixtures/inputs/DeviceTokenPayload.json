@@ -1,0 +1,5 @@
+[
+  { "input": { "device_code": "dc" }, "ok": true, "decoded": "{\"device_code\":\"dc\"}" },
+  { "input": { "device_code": "" }, "ok": true, "decoded": "{\"device_code\":\"\"}" },
+  { "input": { "deviceCode": "dc" }, "ok": false, "issue": "Missing key\n  at [\"device_code\"]" }
+]

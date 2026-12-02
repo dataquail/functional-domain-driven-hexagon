@@ -19,6 +19,7 @@
     "check": "node node_modules/typescript/bin/tsc -b tsconfig.json && pnpm -F @org/components check && pnpm -F @org/web check",
     "check:recursive": "pnpm --recursive exec node ../../node_modules/typescript/bin/tsc -b tsconfig.json",
     "check:effect": "node scripts/check-effect-diagnostics.mjs",
+    "contracts:golden": "tsx scripts/contracts-golden.mjs",
     "check:rust": "cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace -- --skip _integration_test && cargo xtask arch",
     "check:all": "pnpm lint && pnpm lint:rules && pnpm lint:edges && pnpm lint:architecture && pnpm check && pnpm check:effect && pnpm test && pnpm smoke:bins && pnpm -F @org/components build-storybook",
     "lint": "oxlint --type-aware --deny-warnings packages && pnpm lint:svelte",

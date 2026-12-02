@@ -1,0 +1,19 @@
+[
+  { "input": {}, "ok": true, "decoded": "{}" },
+  {
+    "input": { "code": "c", "state": "s" },
+    "ok": true,
+    "decoded": "{\"code\":\"c\",\"state\":\"s\"}"
+  },
+  {
+    "input": { "error": "access_denied", "error_description": "nope", "extra": "x" },
+    "ok": true,
+    "decoded": "{\"error\":\"access_denied\",\"error_description\":\"nope\"}"
+  },
+  {
+    "input": { "code": ["a", "b"] },
+    "ok": false,
+    "issue": "Expected string | null\n  at [\"code\"]"
+  },
+  { "input": { "code": "" }, "ok": true, "decoded": "{\"code\":\"\"}" }
+]

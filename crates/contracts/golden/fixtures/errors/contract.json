@@ -1,0 +1,97 @@
+[
+  {
+    "tag": "TodoNotFoundError",
+    "status": 404,
+    "wire": "{\"_tag\":\"TodoNotFoundError\",\"message\":\"Todo not found\"}"
+  },
+  {
+    "tag": "UserAlreadyExistsError",
+    "status": 409,
+    "wire": "{\"_tag\":\"UserAlreadyExistsError\",\"email\":\"ada@example.com\",\"message\":\"User already exists\"}"
+  },
+  {
+    "tag": "UserNotFoundError",
+    "status": 404,
+    "wire": "{\"_tag\":\"UserNotFoundError\",\"userId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f72\",\"message\":\"User not found\"}"
+  },
+  {
+    "tag": "OrganizationNotFoundError",
+    "status": 404,
+    "wire": "{\"_tag\":\"OrganizationNotFoundError\",\"organizationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"message\":\"Organization not found\"}"
+  },
+  {
+    "tag": "OrganizationNotDeletedError",
+    "status": 409,
+    "wire": "{\"_tag\":\"OrganizationNotDeletedError\",\"organizationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"message\":\"Organization is not deleted\"}"
+  },
+  {
+    "tag": "InvitationNotFoundError",
+    "status": 404,
+    "wire": "{\"_tag\":\"InvitationNotFoundError\",\"message\":\"Invitation not found\"}"
+  },
+  {
+    "tag": "InvitationGoneError",
+    "status": 410,
+    "wire": "{\"_tag\":\"InvitationGoneError\",\"reason\":\"accepted\",\"message\":\"Invitation already accepted\"}"
+  },
+  {
+    "tag": "InvitationGoneError",
+    "status": 410,
+    "wire": "{\"_tag\":\"InvitationGoneError\",\"reason\":\"revoked\",\"message\":\"Invitation revoked\"}"
+  },
+  {
+    "tag": "InvitationGoneError",
+    "status": 410,
+    "wire": "{\"_tag\":\"InvitationGoneError\",\"reason\":\"expired\",\"message\":\"Invitation expired\"}"
+  },
+  {
+    "tag": "MembershipNotFoundError",
+    "status": 404,
+    "wire": "{\"_tag\":\"MembershipNotFoundError\",\"message\":\"Membership not found\"}"
+  },
+  {
+    "tag": "OrganizationRoleConflictError",
+    "status": 409,
+    "wire": "{\"_tag\":\"OrganizationRoleConflictError\",\"reason\":\"already_admin\",\"message\":\"Already an admin\"}"
+  },
+  {
+    "tag": "OrganizationRoleConflictError",
+    "status": 409,
+    "wire": "{\"_tag\":\"OrganizationRoleConflictError\",\"reason\":\"not_admin\",\"message\":\"Not an admin\"}"
+  },
+  {
+    "tag": "SuperAdminCannotOwnOrganizationError",
+    "status": 409,
+    "wire": "{\"_tag\":\"SuperAdminCannotOwnOrganizationError\",\"message\":\"Super admins cannot own organizations\"}"
+  },
+  {
+    "tag": "SubscriptionNotFoundError",
+    "status": 404,
+    "wire": "{\"_tag\":\"SubscriptionNotFoundError\",\"organizationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"message\":\"No subscription\"}"
+  },
+  {
+    "tag": "SubscriptionAlreadyExistsError",
+    "status": 409,
+    "wire": "{\"_tag\":\"SubscriptionAlreadyExistsError\",\"organizationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"message\":\"Already subscribed\"}"
+  },
+  {
+    "tag": "DeviceAuthorizationPending",
+    "status": 400,
+    "wire": "{\"_tag\":\"DeviceAuthorizationPending\",\"message\":\"authorization_pending\"}"
+  },
+  {
+    "tag": "DeviceTokenExpired",
+    "status": 400,
+    "wire": "{\"_tag\":\"DeviceTokenExpired\",\"message\":\"expired_token\"}"
+  },
+  {
+    "tag": "DeviceCodeNotFound",
+    "status": 400,
+    "wire": "{\"_tag\":\"DeviceCodeNotFound\",\"message\":\"invalid_grant\"}"
+  },
+  {
+    "tag": "CliTodoNotFoundError",
+    "status": 404,
+    "wire": "{\"_tag\":\"CliTodoNotFoundError\",\"message\":\"Todo not found\"}"
+  }
+]
