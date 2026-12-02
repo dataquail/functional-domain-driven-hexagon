@@ -58,6 +58,12 @@ macro_rules! sample_numbers {
 
 sample_numbers!(i32, i64, u32, u64, usize, f64);
 
+impl Sample for unit_of_work_core::PersistenceUnavailable {
+    fn samples() -> Vec<Self> {
+        vec![Self::new("connection refused")]
+    }
+}
+
 impl<T: Sample> Sample for Option<T> {
     fn samples() -> Vec<Self> {
         let mut samples = vec![None];

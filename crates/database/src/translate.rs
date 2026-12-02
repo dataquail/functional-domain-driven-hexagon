@@ -1,6 +1,6 @@
-use cqrs::{Defect, Failure};
-use database::{DatabaseError, DatabaseFailure};
-use kernel::ddd::PersistenceUnavailable;
+use crate::error::{DatabaseError, DatabaseFailure};
+use cqrs_core::{Defect, Failure};
+use unit_of_work_core::PersistenceUnavailable;
 
 /// The persistence boundary in one step: a permanent `DatabaseError` (a constraint violation a
 /// repository failed to translate) and a defect die; a transient `DatabaseUnavailable` becomes

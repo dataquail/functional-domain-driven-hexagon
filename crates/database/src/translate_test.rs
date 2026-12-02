@@ -1,9 +1,9 @@
-use cqrs::Failure;
-use database::{DatabaseError, DatabaseErrorKind, DatabaseFailure, DatabaseUnavailable};
-use kernel::ddd::PersistenceUnavailable;
+use crate::{DatabaseError, DatabaseErrorKind, DatabaseFailure, DatabaseUnavailable};
+use cqrs_core::Failure;
 use pretty_assertions::assert_eq;
+use unit_of_work_core::PersistenceUnavailable;
 
-use crate::database::{translate_database_errors, translate_persistence_unavailable};
+use crate::{translate_database_errors, translate_persistence_unavailable};
 
 fn unique_violation() -> DatabaseFailure {
     DatabaseError::new(DatabaseErrorKind::UniqueViolation, "duplicate key").into()

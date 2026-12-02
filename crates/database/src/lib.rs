@@ -10,6 +10,7 @@ mod params;
 pub mod rows;
 mod scope;
 pub mod testing;
+mod translate;
 
 pub use client::Database;
 pub use config::{Config, PoolSettings, StatementMode, requires_tls};
@@ -23,6 +24,7 @@ pub use params::{
     Jsonb, SqlParam, StaticPgType, TextArray, UuidArray, jsonb, text_array, uuid_array,
 };
 pub use scope::{ConnectionScope, Savepoint, Transaction};
+pub use translate::{translate_database_errors, translate_persistence_unavailable};
 
 pub use tokio_postgres::types::{FromSql, ToSql, Type};
 pub use tokio_postgres::{Error as PgError, Row};
@@ -45,3 +47,5 @@ mod params_test;
 mod pooler_integration_test;
 #[cfg(test)]
 mod scope_integration_test;
+#[cfg(test)]
+mod translate_test;

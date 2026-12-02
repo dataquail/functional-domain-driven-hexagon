@@ -224,6 +224,38 @@ pub fn table() -> Vec<Case> {
             expect: vec![DenyAllows],
         },
         Case {
+            name: "an infrastructure crate takes platform-infra for its persistence helpers",
+            mutations: vec![depend(
+                "crates/modules/todos/infrastructure",
+                "platform-infra",
+            )],
+            expect: vec![Allows("module-infrastructure")],
+        },
+        Case {
+            name: "a repository names a platform-infra Live",
+            mutations: vec![write(
+                "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs",
+                "use platform_infra::database::transaction_driver_live::TransactionDriverLive;\n",
+            )],
+            expect: vec![Refuses("lives-only-at-composition-roots")],
+        },
+        Case {
+            name: "a repository names a platform-infra Live by its re-exported name",
+            mutations: vec![write(
+                "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs",
+                "use platform_infra::database::TransactionDriverLive;\n",
+            )],
+            expect: vec![Refuses("lives-only-at-composition-roots")],
+        },
+        Case {
+            name: "a repository names platform-infra's spec compiler",
+            mutations: vec![write(
+                "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs",
+                "use platform_infra::database::criteria_to_where;\n",
+            )],
+            expect: vec![Allows("lives-only-at-composition-roots")],
+        },
+        Case {
             name: "cargo-deny: tokio-postgres outside database",
             mutations: vec![depend("crates/modules/todos/application", "tokio-postgres")],
             expect: vec![DenyRefuses, Refuses("module-application")],
@@ -311,6 +343,16 @@ pub fn table() -> Vec<Case> {
             name: "cqrs-core takes a runtime",
             mutations: vec![depend("crates/libs/cqrs-core", "tokio")],
             expect: vec![Refuses("lib-cqrs-core")],
+        },
+        Case {
+            name: "cqrs takes unit-of-work-core for its testing samples",
+            mutations: vec![depend("crates/libs/cqrs", "unit-of-work-core")],
+            expect: vec![Allows("lib-cqrs")],
+        },
+        Case {
+            name: "cqrs takes the unit-of-work runtime",
+            mutations: vec![depend("crates/libs/cqrs", "unit-of-work")],
+            expect: vec![Refuses("lib-cqrs")],
         },
     ]
 }

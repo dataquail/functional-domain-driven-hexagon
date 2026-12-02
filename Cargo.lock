@@ -20,6 +20,20 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 [[package]]
 name = "app"
 version = "0.0.0"
+dependencies = [
+ "authz",
+ "axum",
+ "cqrs",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "role-module",
+ "test-support",
+ "thiserror",
+ "tokio",
+ "user-module",
+]
 
 [[package]]
 name = "async-trait"
@@ -378,6 +392,7 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "unit-of-work-core",
  "uuid",
 ]
 
@@ -412,6 +427,7 @@ name = "database"
 version = "0.0.0"
 dependencies = [
  "bytes",
+ "cqrs-core",
  "deadpool-postgres",
  "pretty_assertions",
  "rustls",
@@ -422,6 +438,7 @@ dependencies = [
  "tokio",
  "tokio-postgres",
  "tokio-postgres-rustls",
+ "unit-of-work-core",
  "url",
  "uuid",
  "webpki-roots",
@@ -1764,6 +1781,77 @@ dependencies = [
 ]
 
 [[package]]
+name = "role-application"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "database",
+ "kernel",
+ "pretty_assertions",
+ "role-domain",
+ "role-infrastructure",
+ "serde",
+ "test-support",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "unit-of-work",
+ "uuid",
+]
+
+[[package]]
+name = "role-domain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
+name = "role-exports"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "role-application",
+]
+
+[[package]]
+name = "role-infrastructure"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "role-domain",
+ "test-support",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "role-module"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "database",
+ "platform-infra",
+ "pretty_assertions",
+ "role-application",
+ "role-domain",
+ "role-infrastructure",
+ "unit-of-work",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2158,6 +2246,22 @@ dependencies = [
 [[package]]
 name = "test-support"
 version = "0.0.0"
+dependencies = [
+ "app",
+ "axum",
+ "contracts",
+ "cqrs",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "unit-of-work",
+ "uuid",
+]
 
 [[package]]
 name = "thiserror"
@@ -2620,6 +2724,99 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+]
+
+[[package]]
+name = "user-application"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "database",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "test-support",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "unit-of-work",
+ "user-domain",
+ "user-infrastructure",
+ "uuid",
+]
+
+[[package]]
+name = "user-domain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "user-exports"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "user-application",
+ "user-domain",
+]
+
+[[package]]
+name = "user-infrastructure"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "time",
+ "tokio",
+ "tracing",
+ "user-domain",
+ "uuid",
+]
+
+[[package]]
+name = "user-interface"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "contracts",
+ "cqrs",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "test-support",
+ "tokio",
+ "user-application",
+ "user-domain",
+ "uuid",
+]
+
+[[package]]
+name = "user-module"
+version = "0.0.0"
+dependencies = [
+ "cqrs",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "unit-of-work",
+ "user-application",
+ "user-domain",
+ "user-infrastructure",
+ "user-interface",
 ]
 
 [[package]]

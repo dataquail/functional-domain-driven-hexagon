@@ -1,0 +1,131 @@
+//! `describeServer`: the application assembled exactly as `app` assembles it, over the test
+//! database, served in memory to a typed client.
+
+use std::sync::Arc;
+
+use app::{Application, ApplicationEnvironment, build_application};
+use cqrs::{CommandBus, QueryBus};
+use database::Database;
+use platform_infra::testing::{FakeAuthenticator, MEMBER_CALLER_ID, SUPER_ADMIN_CALLER_ID};
+
+use crate::client::ApiClient;
+use crate::integration::integration_database;
+
+/// Who every request is authenticated as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TestCaller {
+    SuperAdmin,
+    Member,
+}
+
+/// One endpoint test file's setup: the tables emptied before each test, the caller, and whether
+/// both callers (and the super-admin's role) are seeded.
+#[derive(Debug, Clone, Copy)]
+pub struct ServerSuite {
+    tables: &'static [&'static str],
+    caller: TestCaller,
+    seed_callers: bool,
+}
+
+impl ServerSuite {
+    /// The super-admin caller, nothing seeded.
+    pub const fn new(tables: &'static [&'static str]) -> Self {
+        Self {
+            tables,
+            caller: TestCaller::SuperAdmin,
+            seed_callers: false,
+        }
+    }
+
+    /// Every request as the member caller, for the 403 paths of super-admin-only endpoints.
+    pub const fn as_member(self) -> Self {
+        Self {
+            caller: TestCaller::Member,
+            ..self
+        }
+    }
+
+    /// Seeds both callers' `"user".users` rows and the super-admin's `super_admin` role, for
+    /// tests that reach authorization or a table that references a user.
+    pub const fn seeding_callers(self) -> Self {
+        Self {
+            seed_callers: true,
+            ..self
+        }
+    }
+
+    /// A server over freshly emptied tables. It is built per test: a pool is bound to the runtime
+    /// of the `#[tokio::test]` that opened it, and assembly itself is in-memory and cheap.
+    #[expect(
+        clippy::panic,
+        reason = "a server that cannot assemble is a broken test, not a result"
+    )]
+    pub async fn start(&self) -> TestServer {
+        let database = integration_database(self.tables).await;
+        if self.seed_callers {
+            seed_callers(&database).await;
+        }
+        let authenticator = match self.caller {
+            TestCaller::SuperAdmin => FakeAuthenticator::super_admin(),
+            TestCaller::Member => FakeAuthenticator::member(),
+        };
+        let environment = ApplicationEnvironment::new(database.clone(), Arc::new(authenticator));
+        let application = match build_application(environment) {
+            Ok(application) => application,
+            Err(error) => panic!("the test application does not assemble: {error}"),
+        };
+        TestServer {
+            client: ApiClient::new(application.router.clone()),
+            database,
+            application,
+        }
+    }
+}
+
+pub struct TestServer {
+    pub client: ApiClient,
+    pub database: Database,
+    pub application: Application,
+}
+
+impl TestServer {
+    /// The app-wide command bus, for seeding through production paths.
+    pub fn command_bus(&self) -> &CommandBus {
+        &self.application.command_bus
+    }
+
+    /// The app-wide query bus, for reading back through production paths.
+    pub fn query_bus(&self) -> &QueryBus {
+        &self.application.query_bus
+    }
+}
+
+#[expect(
+    clippy::panic,
+    reason = "a seed that cannot run is a broken test, not a result"
+)]
+async fn seed_callers(database: &Database) {
+    let (super_admin, member) = (
+        SUPER_ADMIN_CALLER_ID.into_uuid(),
+        MEMBER_CALLER_ID.into_uuid(),
+    );
+    let users = database
+        .exec(
+            r#"INSERT INTO "user".users (id, email, country, street, postal_code, created_at, updated_at)
+               VALUES ($1, 'super-admin@test.local', 'USA', '1 St', '00000', now(), now()),
+                      ($2, 'member@test.local', 'USA', '2 St', '00000', now(), now())
+               ON CONFLICT (id) DO NOTHING"#,
+            &[&super_admin, &member],
+        )
+        .await;
+    let role = database
+        .exec(
+            "INSERT INTO platform.roles (user_id, role) VALUES ($1, 'super_admin') \
+             ON CONFLICT (user_id, role) DO NOTHING",
+            &[&super_admin],
+        )
+        .await;
+    if let Err(error) = users.and(role) {
+        panic!("could not seed the test callers: {error}");
+    }
+}

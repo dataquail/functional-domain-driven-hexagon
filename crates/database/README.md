@@ -46,6 +46,11 @@ database.batch_execute("TRUNCATE ...").await?;                         // parame
   TS), `event_outbox.payload` as `serde_json::Value`. `impl_from_row!(MyRow { a, b })` writes a
   `FromRow` that reads each field from the column of the same name; `(A,)` and `(A, B)` decode
   positionally.
+- **Translating at the port.** `translate_database_errors(failure)` turns a `DatabaseFailure` into
+  the port's `Failure<E: From<PersistenceUnavailable>>`: `Unavailable` → `Expected(PersistenceUnavailable)`,
+  `Error` and `Defect` → a defect. `translate_persistence_unavailable` hands a `DatabaseError` back
+  for a repository that gives it a meaning (`UniqueViolation` → `UserAlreadyExists`). They name
+  `cqrs-core` and `unit-of-work-core` only, so an application crate's query uses them directly.
 - `identifier("user.users")` → `"user"."users"`, as TypeScript's `sql(name)`.
 - Statements inside one transaction are serialised on its connection; concurrency across
   statements belongs outside a transaction.

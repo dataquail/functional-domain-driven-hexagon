@@ -8,3 +8,19 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+authz = { path = "../libs/authz" }
+axum.workspace = true
+cqrs = { path = "../libs/cqrs" }
+database = { path = "../database" }
+kernel = { path = "../kernel", features = ["application"] }
+platform-infra = { path = "../platform-infra" }
+role-module = { path = "../modules/role/module" }
+thiserror.workspace = true
+user-module = { path = "../modules/user/module" }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+test-support = { path = "../test-support" }
+tokio.workspace = true

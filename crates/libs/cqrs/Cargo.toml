@@ -10,7 +10,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-testing = []
+testing = ["dep:unit-of-work-core"]
 
 [dependencies]
 cqrs-core = { path = "../cqrs-core" }
@@ -23,9 +23,11 @@ time.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-opentelemetry.workspace = true
+unit-of-work-core = { path = "../unit-of-work-core", optional = true }
 uuid.workspace = true
 
 [dev-dependencies]
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
 pretty_assertions.workspace = true
 tracing-subscriber.workspace = true
+unit-of-work-core = { path = "../unit-of-work-core" }

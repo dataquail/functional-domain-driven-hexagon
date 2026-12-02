@@ -8,3 +8,21 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+app = { path = "../app" }
+axum.workspace = true
+contracts = { path = "../contracts" }
+cqrs = { path = "../libs/cqrs", features = ["testing"] }
+database = { path = "../database" }
+kernel = { path = "../kernel", features = ["application", "testing"] }
+platform-infra = { path = "../platform-infra", features = ["testing"] }
+serde.workspace = true
+serde_json.workspace = true
+tower.workspace = true
+unit-of-work = { path = "../libs/unit-of-work", features = ["testing"] }
+uuid.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+tokio.workspace = true

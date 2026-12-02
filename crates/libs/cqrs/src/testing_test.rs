@@ -95,3 +95,15 @@ fn says_nothing_about_channels_that_carry_nothing() {
 fn checks_events_too() {
     assert_eq!(check_event::<Issued>(), vec![]);
 }
+
+#[test]
+fn persistence_unavailable_has_a_sample_that_round_trips() {
+    let samples = <unit_of_work_core::PersistenceUnavailable as Sample>::samples();
+    assert!(!samples.is_empty());
+    for sample in samples {
+        let encoded = serde_json::to_value(&sample).unwrap();
+        let decoded: unit_of_work_core::PersistenceUnavailable =
+            serde_json::from_value(encoded).unwrap();
+        assert_eq!(decoded, sample);
+    }
+}

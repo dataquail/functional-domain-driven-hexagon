@@ -1,0 +1,25 @@
+[package]
+name = "user-interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+contracts = { path = "../../../contracts" }
+cqrs = { path = "../../../libs/cqrs" }
+kernel = { path = "../../../kernel" }
+platform-infra = { path = "../../../platform-infra" }
+user-application = { path = "../application" }
+user-domain = { path = "../domain" }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+test-support = { path = "../../../test-support" }
+tokio.workspace = true
+uuid.workspace = true

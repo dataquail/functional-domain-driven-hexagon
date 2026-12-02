@@ -250,6 +250,26 @@ fn exports_declare_only_their_own_grants() {
 }
 
 #[test]
+fn exports_admit_a_consumer_qualified_grant_of_their_own_module_only() {
+    let engine = engine();
+    let path = "crates/modules/user/exports/src/lib.rs";
+    let count = |source: &str| {
+        engine
+            .check_rule(
+                "exports-declare-grants-only",
+                &tree(&[(path, source)]),
+                &Workspace::default(),
+            )
+            .len()
+    };
+    assert_eq!(count("pub mod user_sign_in_access_queries {}\n"), 0);
+    assert_eq!(count("pub mod zz_peer_queries {}\n"), 1);
+    assert_eq!(count("pub mod role_access_queries {}\n"), 1);
+    assert_eq!(count("pub mod role_sign_in_access_queries {}\n"), 1);
+    assert_eq!(count("pub mod user_sign_in_queries {}\n"), 1);
+}
+
+#[test]
 fn queries_may_name_ids_and_acl_ports_only() {
     let engine = engine();
     let path = "crates/modules/todos/application/src/queries/find_todo/handler.rs";

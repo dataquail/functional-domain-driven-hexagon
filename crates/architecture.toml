@@ -60,10 +60,13 @@ package = "{module}-infrastructure"
 message = """
 A module's infrastructure crate implements its ports: its own domain, its own application (for an \
 ACL adapter dispatching its own messages), its own -imports crate (ACL adapters only), the kernel, \
-database, cqrs, and the third-party SDKs its clients wrap. It never names the interface crate — \
-both are adapters, on opposite sides of the hexagon. Adding an SDK is an edit to this list, in the \
-open."""
-workspace = ["{module}-domain", "{module}-application", "{module}-imports", "kernel", "database", "cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core"]
+database, cqrs, and the third-party SDKs its clients wrap. platform-infra is admitted for the \
+persistence helpers a repository is written on — criteria_to_where (specification → WHERE) and the \
+database-error translation; its *_live adapters and composition pieces stay banned \
+(lives-only-at-composition-roots), since a shared Live is wired at a composition root. It never \
+names the interface crate — both are adapters, on opposite sides of the hexagon. Adding an SDK is \
+an edit to this list, in the open."""
+workspace = ["{module}-domain", "{module}-application", "{module}-imports", "kernel", "database", "platform-infra", "cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core"]
 external = [
   "serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing", "futures",
   "reqwest", "openidconnect", "hmac", "sha2", "subtle", "base64", "rand", "url",
@@ -156,8 +159,11 @@ The cqrs library (= @effect-server-utils/cqrs) knows nothing of this application
 module, no database. It may lean on a runtime and serde for its transport and buses, and re-export \
 cqrs-core's vocabulary. opentelemetry and tracing-opentelemetry parent a dispatch's span on the \
 caller's trace context (ADR-0012), so they are its own; the OTEL SDK and a subscriber are test-only, \
-to assert those spans."""
-workspace = ["cqrs-core"]
+to assert those spans. unit-of-work-core (serde + thiserror) is an optional dependency that only \
+the `testing` feature turns on: it is how `testing::Sample` covers PersistenceUnavailable, the \
+failure most messages carry, which the orphan rule lets no module crate implement. The \
+unit-of-work runtime stays refused."""
+workspace = ["cqrs-core", "unit-of-work-core"]
 external = [
   "serde", "serde_json", "thiserror", "tokio", "futures", "tracing", "async-trait", "uuid", "time",
   "opentelemetry", "tracing-opentelemetry",
@@ -229,8 +235,10 @@ message = """
 database (= @org/database, server half) is the only crate that names the Postgres driver and its \
 pool. It knows no module and no HTTP: everything else speaks its client and row-decoding helpers. \
 bytes is the driver's parameter-encoding buffer (ToSql) and url parses DATABASE_URL into the pool \
-config — both are the driver's own vocabulary, not a new concern."""
-workspace = ["unit-of-work"]
+config — both are the driver's own vocabulary, not a new concern. cqrs-core and unit-of-work-core \
+(serde + thiserror only) name the Failure and PersistenceUnavailable that translate_database_errors \
+turns a DatabaseFailure into, so a query in an application crate translates without platform-infra."""
+workspace = ["unit-of-work", "cqrs-core", "unit-of-work-core"]
 external = [
   "tokio-postgres", "deadpool-postgres", "tokio-postgres-rustls", "rustls", "webpki-roots", "bytes", "url",
   "serde", "serde_json", "thiserror", "uuid", "time", "tokio", "tracing", "futures", "async-trait",
@@ -395,7 +403,8 @@ probe = { path = "crates/modules/todos/domain", features = ["application"] }
 [[folder]]
 id = "modules-root"
 path = "crates/modules"
-message = "crates/modules/ holds one folder per bounded context, named for the module (snake_case), and nothing else."
+message = "crates/modules/ holds one folder per bounded context, named for the module (snake_case), and the README.md that says how to add one."
+files = ["README.md"]
 folders = ["*"]
 probe = "crates/modules/stray.rs"
 
@@ -954,10 +963,10 @@ probe = { path = "crates/modules/todos/application/src/commands/create_todo/hand
 id = "exports-declare-grants-only"
 check = "modules-only"
 paths = ["crates/modules/{module}/exports/src/lib.rs"]
-name = "^{module}_access_(queries|commands|domain_events|errors)$"
+name = "^{module}(_[a-z]+)*_access_(queries|commands|domain_events|errors)$"
 message = """
-The peer surface declares only `pub mod <module>_access_{queries,commands,domain_events,errors}` \
-— one shape across every module, so a consumer's `use` line says which context it reaches and \
+The peer surface declares only `pub mod <module>[_<consumer>]_access_{queries,commands,domain_events,errors}` \
+(a consumer qualifier like `user_sign_in_access_queries` names a second subset) — one shape across every module, so a consumer's `use` line says which context it reaches and \
 whether it asks, tells or listens. Collect each grant inside its module; nothing is re-exported \
 loose at the crate root."""
 probe = { path = "crates/modules/user/exports/src/lib.rs", source = "#![forbid(unsafe_code)]\npub mod zz_peer_queries {}\n" }
@@ -1198,7 +1207,7 @@ probe = { path = "crates/modules/todos/module/src/module.rs", source = "use cqrs
 [[uses]]
 id = "lives-only-at-composition-roots"
 from = ["crates/modules/**"]
-deny = ["platform_infra::**::*_live", "platform_infra::**::*_live::**"]
+deny = ["platform_infra::**::*_live", "platform_infra::**::*_live::**", "platform_infra::**::*Live"]
 message = """
 A shared Live (transaction driver, outbox, mailer, …) is wired at a composition root, never \
 named by a module (ADR-0007): depend on the port in kernel; app or test-support supplies the \
