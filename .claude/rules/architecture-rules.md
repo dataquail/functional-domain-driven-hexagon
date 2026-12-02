@@ -1,7 +1,16 @@
 # Rule: architecture rules (the manifest)
 
 **Scope:** the whole repo — read before adding, changing, or removing an architectural check.
-**Backing ADRs:** 0008 (architecture enforcement), 0025 (oxlint as the linter), 0027 (architecture rules as configuration), 0028 (the manifest), 0029 (the engine as a dependency), 0030 (surfaces, graph rules and ratchets), 0031 (the manifest as YAML, one file per package), 0033 (campaigns).
+**Backing ADRs:** 0008 (architecture enforcement), 0025 (oxlint as the linter), 0027 (architecture rules as configuration), 0028 (the manifest), 0029 (the engine as a dependency), 0030 (surfaces, graph rules and ratchets), 0031 (the manifest as YAML, one file per package), 0033 (campaigns), 0042 (the Rust workspace's enforcement).
+
+Two policies, one per language, neither reaching the other:
+
+| Tree                       | Policy                                                       | Engine                                | Gates                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `packages/*` (TS)          | `architecture.yaml` + `packages/<package>/architecture.yaml` | goodbones (oxlint plugin + CLI)       | `pnpm lint`, `lint:rules`, `lint:edges`, `lint:architecture`                                                                |
+| `crates/`, `xtask/` (Rust) | `crates/architecture.toml`, `deny.toml`, the crate graph     | `cargo xtask arch`, cargo-deny, rustc | `pnpm lint:rust-architecture`, `lint:rust-probes` (both in `pnpm check:rust`) — see [the Rust section](#the-rust-workspace) |
+
+# The TypeScript packages (goodbones)
 
 Architectural enforcement runs inside `pnpm lint`, from one assembled manifest —
 plus the rules only a whole-repository walk can answer, which
@@ -45,14 +54,14 @@ read its `tree` and you have seen every file that takes part. A package's own
 file may carry a `$schema` (the node schema, `architecture-node.schema.json`) and
 a top-level `defs`; every file's `defs` share one namespace, and a name defined
 twice is refused naming both files. Put a fragment in the narrowest file that
-covers all its users — `server-test-file` in the server's file, `view-file` in
-web's, `frontend-test-file` (web _and_ components) in the root. Do **not** split
+covers all its users — `web-unit-test-file` and `view-file` in web's,
+`frontend-test-file` (web _and_ components) in the root. Do **not** split
 the _run_ to match: a rule fires when the checker visits the **importing** file,
 so a per-package check would silently disarm every rule whose importer lives on
 the other side — the repo-wide prohibitions, which must reach every file, and
 every `importedBy`. Rules, probes, coverage and the baseline are computed on the
 assembled manifest; an error inside an included file is reported as
-`packages/server/architecture.yaml:12:5`. One config, one baseline, one
+`packages/web/architecture.yaml:12:5`. One config, one baseline, one
 `explain`, one CI step.
 
 The first line of each file names the JSON Schema the engine generates from its
@@ -70,25 +79,17 @@ is a file, and everything the architecture says about a part of the tree is
 written **at that part of the tree**:
 
 ```yaml
-"@/modules/{module}/domain/{subdomain}/":
+"features/{feature}/":
   message: "…what this folder admits…"
-  imports: { reset: true, message: "…", external: [effect], allow: ["…"] }
   children:
-    "*.root.ts": {}
-    "*.repository.ts":
-      requires: ["../../infrastructure/repositories/{base}-live.ts", …]
-      importedBy: { message: "…", allow: ["@/modules/*/commands/**", …] }
-      members:
-        - {
-            subject: members,
-            declares: [type, interface],
-            in: "*Repository*",
-            allow: […],
-            probe: { source, name },
-          }
-      surface:
-        - { message: "…", declares: [function, variable] }
-    "*.aggregate-ops.ts | *.entity-ops.ts | *.value-object-ops.ts": { use: constituent-ops }
+    "*.view.svelte":
+      use: web-view-file # members: no rune but $props; imports: its ViewModel, the bridge, …
+      requires: ["{base}.view-model.ts"]
+    "*.view-model.ts":
+      requires: ["{base}.view-model.test.ts"]
+      members: [{ use: runs-no-effect }]
+      imports: { message: "…", external: [effect], allow: ["~/web/services/**", …] }
+    "*.view-model.test.ts": { use: web-unit-test-file }
 ```
 
 | Field        | Question it answers                             |
@@ -140,8 +141,8 @@ key declares a capture, which is what refuses a module folder named `Todos_V2`.
 
 `{ like: "{subdomain}" }` on `domain/{subdomain}/*.root.ts` is the cross-reference
 the other forms cannot express: a subdomain folder is the aggregate, so `todo/`
-holds `todo.root.ts`. This repo declares kebab-case for the server, web,
-components, jobs, cli, mcp and api-client; PascalCase for `contracts/src`
+holds `todo.root.ts` — a rule the TS server needed and the Rust `root-named-for-subdomain` now
+states. This repo declares kebab-case for web, components, cli, mcp and api-client; PascalCase for `contracts/src`
 (Effect-style module names); and two regexes carrying a named exception each —
 `Database.ts` and `features/__root/`.
 
@@ -163,16 +164,14 @@ What this repo states with it, all under `architecture/surface`:
   configs and `globalSetup`. The `no-default-exports` fragment under `defs` is
   the one entry, `use`d per root with that root's own `except` list. It replaced
   `local/prefer-named-exports` and its five overrides.
-- **No `export *`** in the server and web. The DDD contracts tier's wholesale
-  re-export and the web test-fixtures barrel are the two named exemptions; the
-  contracts, database and components barrels are deliberate and outside the rule.
-- **A module barrel re-exports and declares nothing.**
-- **A handler file exports exactly one `*Handler`**, and every value it exports
-  is camelCase. The count is over `*Handler`, not every value, so a handler may
-  still publish a transaction-free core for a sibling that runs it inside its own
-  unit of work — `mint-api-token.handler.ts` does.
-- **A port exports types and its Tag class, never a value.**
+- **No `export *`** in web's test fixtures, except the fixtures barrel; the
+  contracts and components barrels are deliberate and outside the rule.
 - **A test exports nothing** — the other half of "nothing imports a test".
+- **The stack and a vitest config export only their default** (`@org/infra`).
+
+The server's surface rules (one `*Handler` per handler file, ports declare no
+value, the peer-surface naming) are Rust rules now: `[[surface]]` in
+`crates/architecture.toml`.
 
 ## Patterns
 
@@ -215,11 +214,11 @@ An `exports` restriction speaks to the binding forms its `kinds` lists, default
 `["named"]`. Every whole-module form — `import * as`, `export *`,
 `export * as`, `import()`, `require()`, `import x = require()` — is the one
 `namespace` binding, named `*`, so a rule listing `symbols` cannot also list
-`namespace` (there is no name to match) and is refused at load. That is why the
-bus factories are fenced by **two** restrictions: `bus-factories-at-composition-roots`
-names the factories, and `no-whole-server-utils-imports` refuses the namespace
-form that would carry them past it unnamed. Neither library publishes a default
-export, so `default` is deliberately not in scope.
+`namespace` (there is no name to match) and is refused at load — so fencing a
+named export takes two restrictions, one naming the symbols and one refusing the
+namespace form that would carry them past it unnamed. The TS server's bus
+factories were fenced that way; the one restriction left,
+`no-effect-namespace-imports`, refuses a named import off an Effect barrel.
 
 ## Graph: the whole repository at once
 
@@ -250,22 +249,28 @@ load and fails `pnpm lint` — but never runs them. A violated graph rule fails
   whether or not a test currently takes it. **Do not list a path as an entry to
   make a finding go away** — the first run of this rule found and deleted three
   dead files.
-- `reach` states what a tier may reach transitively. `via` names the mediating
-  tier: a route that steps onto a `via` file is fine, and only a route that avoids
-  every one is the violation — `platform-reaches-modules-only-through-barrels`
-  is the one written that way. The other four say the domain and the use cases
-  reach no adapter, web never reaches the server, and contracts reach nothing.
-  Each fires on a synthetic route in `lint:edges` as well.
+- `reach` states what a tier may reach transitively; `via` names a mediating tier
+  a route may step onto. The one rule left, `contracts-reach-nothing`, says
+  `@org/contracts` reaches no other package. It fires on a synthetic route in
+  `lint:edges` as well. (The server's reach rules — domain and use cases reach no
+  adapter — are the Rust crate graph now.)
 
 ## Limits: the policy's own ratchets
 
 ```yaml
 limits:
-  unrestricted: 1
+  unrestricted: 0
   partial: 0
-  coverage: { imports: 0.96, structure: 0.87, members: 0.15, surface: 0.94, graph: 1 }
-  conformance: { residue: 0, vacant: 7, slack: 23, concentration: 0 }
+  coverage: { imports: 0.94, structure: 0.79, members: 0.40, surface: 0.94, graph: 1 }
+  conformance: { residue: 0, vacant: 0, slack: 4, concentration: 0 }
 ```
+
+The cutover (ADR-0041) re-measured every number over the 375 files left once the
+TS server, jobs and database packages were deleted (they had been 1042):
+`unrestricted` 1→0, `imports` 0.96→0.94, `structure` 0.87→0.79, `members`
+0.15→0.40, `vacant` 7→0, `slack` 23→4. The server was the most tightly governed
+tree, so imports and structure fell with its share of the denominator — not
+because a rule was weakened.
 
 The `unrestricted`/`partial` ceilings cap the tiers that say "not tightened yet"; both
 adapters check them at load. The `conformance` ceilings are covered below. The floors are the fraction of walked files each family reaches, checked
@@ -285,8 +290,7 @@ violations are keyed by fingerprint). Beyond what `check` reports it names five 
 - **residue** — files no family reaches. The coverage floors bound the fraction; this
   lists the files.
 - **vacant** — nodes that state an import allowlist and select no walked file: a tier
-  declared ahead of its first file (`event-handlers/`, `sagas/`), or a pattern that no
-  longer matches anything (a `*.test.ts` node one folder above where the tests live).
+  declared ahead of its first file, or a pattern that no longer matches anything (a `*.test.ts` node one folder above where the tests live).
   Their allowances are not counted as slack. Delete the stale ones; keep the tiers.
 - **slack** — `imports.allow` / `imports.external` entries no import in the tree uses,
   vacant nodes excluded. An entry that arrived through `use` is reported once against
@@ -296,7 +300,7 @@ violations are keyed by fingerprint). Beyond what `check` reports it names five 
   slack, but a per-file permission written as a many-node allowance (one test's SDK
   granted to every test tier): the shape of an allowlist widened to make one build green.
   The fix is a narrower node or a fragment per kind, never a wider fragment — which is
-  why the server has four test fragments and the singleton needs sit at their own node.
+  why web has a fragment per test kind and the singleton needs sit at their own node.
 - **cycles** — every cycle in the walked graph, inside a `cycles` rule's scope or not.
 
 The first four are held to ceilings in the manifest, `limits.conformance`
@@ -381,12 +385,10 @@ A generated probe never meets a parser, so a rule about a **declaration shape**
 can pass it and read nothing. `members`, `exports` and `surface` therefore accept
 an **authored** probe — a snippet parsed at load, out of which the rule must
 report a site. `members` takes `probe: { source, name | symbol }`; `surface`
-takes `probe: { source }` alone. The two repository vocabulary rules carry one
-each, written as an intersection (`ZzBase & { readonly findOneByEmail … }`),
-because that is the shape the extractor once could not see. The two peer-surface
-rules carry one each too — a declaration whose name breaks the convention, and a
-bare re-export — because a `surface` rule is the one family `lint:edges` cannot
-reach. When a rule is about what a declaration looks like, write the probe in
+takes `probe: { source }` alone. Web's View and ViewModel rules carry one each,
+written as the Svelte script block or the call a ViewModel must not make,
+because a `surface` or `members` rule is a family `lint:edges` cannot reach.
+When a rule is about what a declaration looks like, write the probe in
 that shape, then weaken the probe once and confirm the loader refuses: it reports
 `these rules do not report their own probe, so they enforce nothing`.
 
@@ -395,10 +397,11 @@ Two gates back that up, and they answer different questions:
 - `pnpm lint:rules` — the **wiring**: the plugin is loaded, each rule id is
   enabled, its globs match, resolution is live. A repo-wide `deny` shares the
   `architecture/imports` id with every allowlist, so its probe also names the
-  message it must report. 45 probes, five of them ESLint's (`linter: "eslint"`):
+  message it must report. 31 probes, five of them ESLint's (`linter: "eslint"`):
   the Svelte markup rules oxlint cannot see (ADR-0036, ADR-0037).
-- `pnpm lint:edges` — the **semantics**: 191 edges with expected verdicts (140
-  refused, 51 allowed) and 12 graph shapes with expected reports. The allowed and
+- `pnpm lint:edges` — the **semantics**: 37 edges with expected verdicts (24
+  refused, 13 allowed) and 5 graph shapes with expected reports. The server's 154
+  rows left with it; their Rust counterparts are `cargo xtask arch-probes`. The allowed and
   quiet rows matter as much: a policy that refuses everything is as broken as one
   that refuses nothing. A row that changes verdict is either a regression or a
   decision.
@@ -494,3 +497,23 @@ every file resolved at once, which a per-file rule never has. They live in the
 `graph` section and run in `lint:architecture`; oxlint's own `import/no-cycle`
 stays enabled beside them for editor-speed feedback on the one of the three it
 can approximate, and is probed like everything else.
+
+# The Rust workspace
+
+**Backing ADR:** 0042. The server's policy is three tools over one tree, none of them goodbones,
+and nothing in `architecture.yaml` reaches `crates/`.
+
+| Where                                             | What it owns                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the crate graph (rustc, Cargo)                    | a crate names only what it depends on; Cargo refuses cycles — the TS `imports` between tiers and modules, `no-cycles` and every `reach` rule, by construction                                                                                                                                                                                                          |
+| `crates/architecture.toml`                        | the manifest `cargo xtask arch` reads: `[[crate]]` kinds (per-kind workspace / external / dev allowlists, `{module}` captured, `only` and `optional` grants), `[[crate_check]]`, `[[crate_feature]]`, `[[folder]]`, `[[requires]]`, `[[naming]]`, `[[surface]]`, `[[members]]`, `[[uses]]`, `[[mod_tree]]`, `[[sql]]` + `[schema_by_module]`, `[[grouped]]`, `[slack]` |
+| `deny.toml`                                       | cargo-deny: licences, advisories, sources, and the crate bans with `wrappers` (`tokio-postgres`/`deadpool-postgres` only in `database`, `worker` only in `platform-worker`, axum/reqwest/`<m>-exports` per enumerated module; no openssl / native-tls)                                                                                                                 |
+| `clippy.toml`, `[workspace.lints]`                | the panic family denied (`unwrap`, `expect`, `panic!`, indexing, string slicing, printing), admitted in tests; `unsafe_code = "forbid"`                                                                                                                                                                                                                                |
+| `xtask/src/probes.rs`, `xtask/fixtures/workspace` | the proof table: every rule's probe, the allowed cases, real-tree edges                                                                                                                                                                                                                                                                                                |
+
+- **`cargo xtask arch`** walks the tree with syn, reads `cargo metadata`, and prints `error[rule]: … --> file:line = help: <message>`. `[[uses]]` rules match every `use` leaf (groups, renames, globs expanded) **and every qualified path** in expressions, types, patterns and parseable macro bodies, `self::`/`super::` made crate-absolute and aliases expanded — a fully qualified path does not walk past them. Limits, accepted: a custom DSL macro, `include!`, `#[path]` and proc-macro output are unseen; a method call on a value of a denied type is not a path. `cargo xtask arch-facts [prefix]` prints what the parser reads per file — write a new `[[uses]]` rule against it, not against memory.
+- **Every rule proves itself.** Every rule carries a `probe`; `arch` runs each against its own probe in memory first and stops if one does not refuse it. **`cargo xtask arch-probes`** is `lint:rules` and `lint:edges` together: it plants every probe in a fresh copy of `xtask/fixtures/workspace` and runs the whole pipeline (walk, `cargo metadata`, parse), runs the allowed table, runs cargo-deny's bans with the real `deny.toml`, then copies the real tree, requires it clean (slack included), and runs the real-tree edges. It fails if any rule selects nothing in the fixture (goodbones' "vacant"). Needs cargo-deny; takes a couple of minutes.
+- **Slack** is `allowlist-slack`, ceiling 0: a crate-kind grant no crate of that kind uses fails `arch`. A kind whose every crate takes nothing yet counts as vacant, not slack. There is no baseline and no campaign: no carried debt.
+- **A new module needs no policy edit** — its crates fall under the `{module}` kinds and folder rules as they appear. A new module _name_ needs one line per ban in `deny.toml` (cargo-deny matches exact names; `unused-wrapper` cannot be silenced, so the gate runs it at `--log-level error`).
+- **Widening a grant** is an edit to `crates/architecture.toml`, in review, with the reason written in the kind's `message`. Never relax a rule to make a build green; the module crates' allowlists are deliberately tight, the platform crates' generous.
+- `pnpm lint:rust-architecture` = `cargo xtask arch && cargo deny --log-level error check`; `pnpm lint:rust-probes` = `cargo xtask arch-probes`; both run in `pnpm check:rust`, which `pnpm check:all` ends with.

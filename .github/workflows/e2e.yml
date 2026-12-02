@@ -66,14 +66,15 @@ jobs:
             -e "s/^IDENTITY_SEED_TOKEN=.*/IDENTITY_SEED_TOKEN=$(openssl rand -hex 16)/" \
             .env.example > .env
 
+      # Sets up the pinned Rust toolchain the migrator below builds with.
+      - name: Build the server Worker
+        uses: ./.github/actions/build-server
+
       - name: Apply database migrations
         run: |
           set -euo pipefail
-          pnpm --filter @org/database db:migrate:test
+          pnpm db:migrate:test
           pnpm db:migrate:identity
-
-      - name: Build the server Worker
-        uses: ./.github/actions/build-server
 
       - name: Run acceptance tests
         run: pnpm test:acceptance

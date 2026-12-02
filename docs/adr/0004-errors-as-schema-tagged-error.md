@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-04-24
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — the server's errors are `thiserror` types carrying the same `_tag`, with defects a separate `Failure::Defect` channel; `Schema.TaggedError` remains the idiom of the TypeScript packages and of `packages/contracts`' errors.
 
 ## Context and Problem Statement
 

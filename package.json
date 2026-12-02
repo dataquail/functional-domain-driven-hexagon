@@ -27,7 +27,6 @@
     "lint:svelte": "eslint --max-warnings 0 \"packages/**/*.svelte\"",
     "lint:fix": "oxlint --type-aware packages --fix",
     "lint:rules": "node scripts/lint-rule-probes.mjs",
-    "graph": "node scripts/service-graph.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "TEST_INTEGRATION=true vitest run --project=@org/identity",

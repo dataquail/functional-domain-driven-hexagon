@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-14
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — these tiers lint the TypeScript packages; the server's counterparts (no ambient I/O in use cases, no panics) are xtask rules (ADR-0042).
 
 ## Context and Problem Statement
 

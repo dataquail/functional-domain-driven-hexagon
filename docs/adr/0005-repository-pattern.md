@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-07-13
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — repositories are `#[async_trait]` ports with `repository_live.rs` / `repository_fake.rs` adapters in the module's infrastructure crate; the vocabulary rule is `repository-vocabulary` (ADR-0042).
 
 ## Context and Problem Statement
 

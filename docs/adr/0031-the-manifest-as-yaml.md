@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-09-06
+- Amended: 2026-12-02 by [ADR-0042](0042-rust-architecture-enforcement.md) — `packages/server/architecture.yaml` and the jobs and database nodes are gone with their packages.
 
 ## Context and Problem Statement
 

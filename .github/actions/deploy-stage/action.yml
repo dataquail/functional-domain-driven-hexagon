@@ -42,6 +42,8 @@ runs:
 
     # Before any request reaches the new code: the Workers are live, but a
     # stage's schema changes are additive, and a fresh preview has no traffic.
+    # The app's migrator is the Rust binary (crates/database), on the toolchain
+    # the server Worker's build installed above.
     - name: Migrate the app and identity databases
       shell: bash
       run: pnpm db:migrate

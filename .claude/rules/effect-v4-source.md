@@ -1,6 +1,6 @@
 # Rule: the Effect v4 source is the API reference
 
-**Scope:** all code, all packages — read before writing Effect code against an API you are not certain of.
+**Scope:** the TypeScript packages (`packages/*`: contracts, web, components, identity, infra, cli, mcp, api-client, acceptance, test-drivers) — read before writing Effect code against an API you are not certain of. The server is Rust (`crates/`) and uses no Effect.
 
 Effect v4 has no published API docs, and its module layout differs from v3. Recalling a v4 signature produces plausible-looking wrong code, so the upstream source is the reference — that is the Effect team's own guidance. A read-only checkout of `Effect-TS/effect` (v4 is its `main`) lives at `reference/effect`, gitignored, pinned to the tag matching the `effect` version in the root `package.json`.
 

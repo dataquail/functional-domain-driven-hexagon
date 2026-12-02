@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-04-25
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — the server's module is a set of crates, one per tier (`crates/modules/<module>/{domain,application,infrastructure,interface,module,imports,exports}`); commands, queries, event handlers, sagas and policies are folders of the application crate.
 
 ## Context and Problem Statement
 

@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-11
 - Amends: ADR-0011 (migrations run against a stage's direct URL as a deploy step, over TLS when the URL asks for it).
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — the app database is migrated by the Rust migrator, still from the deploy pipeline against the direct URL; Better Auth's migration stays TypeScript.
 
 ## Context and Problem Statement
 

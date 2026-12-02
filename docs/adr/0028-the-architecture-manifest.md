@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-31
+- Amended: 2026-12-02 by [ADR-0042](0042-rust-architecture-enforcement.md) — the manifest no longer covers the server; its server nodes, edges and probes moved to `crates/architecture.toml` and `cargo xtask arch-probes`.
 
 ## Context and Problem Statement
 

@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-04-24
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) and [ADR-0042](0042-rust-architecture-enforcement.md) — the server's suites are `*_test.rs` and `*_integration_test.rs`, selected by cargo's test-name filter, with merged coverage held by `pnpm coverage:rust`; Vitest's two suites remain for the TypeScript packages.
 
 ## Context and Problem Statement
 

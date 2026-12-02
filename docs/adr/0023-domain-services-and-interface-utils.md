@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-07-02
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — a domain service is `domain/src/domain_services/<name>/domain_service.rs`, an interface helper `<name>_util.rs`; both still owe a test.
 
 ## Context and Problem Statement
 

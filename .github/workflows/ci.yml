@@ -59,7 +59,7 @@ jobs:
       - uses: ./.github/actions/setup
       # One root workspace run rather than a job per package: coverage is a
       # root-level concern in workspace mode, and only a root run attributes
-      # @org/contracts and @org/database to the suites that exercise them.
+      # @org/contracts to the suites that exercise it.
       - name: Run the unit suite with coverage
         run: pnpm test:coverage:unit
         env:
@@ -92,6 +92,31 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm smoke:bins
 
+  # The Rust server (ADR-0041): fmt, clippy, the unit suite, `cargo xtask arch`, cargo-deny and
+  # the architecture probes, then the wasm build clippy on the host cannot see.
+  rust:
+    name: Rust checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      # The Rust gates are pnpm scripts over cargo; they need pnpm and Node, not node_modules.
+      - name: Install pnpm
+        uses: pnpm/action-setup@v5
+      - name: Install Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-key: rust-checks
+          tools: cargo-deny@0.22.2
+      - name: check:rust
+        run: pnpm check:rust
+      # platform-worker's code exists only on wasm32, so the host clippy above compiles none of it.
+      - name: Clippy the server Worker on wasm32
+        run: cargo clippy -p platform-worker --target wasm32-unknown-unknown -- -D warnings
+
   integration:
     name: Integration
     uses: ./.github/workflows/integration.yml
@@ -110,10 +135,11 @@ jobs:
           pattern: coverage-blob-*
           merge-multiple: true
           path: .vitest-reports/
-      # The unit and integration suites each miss code the other covers (HTTP
-      # endpoints are integration-only, command handlers unit-only), so the
-      # thresholds are checked here, against the merged number, and nowhere
-      # else. `vitest.config.ts` enables them only for a `--merge-reports` run.
+      # The unit and integration suites each miss code the other covers
+      # (identity's Better Auth port is integration-only), so the thresholds
+      # are checked here, against the merged number, and nowhere else.
+      # `vitest.config.ts` enables them only for a `--merge-reports` run. The
+      # Rust server's floors are the integration workflow's `rust` job.
       - name: Merge coverage and check thresholds
         run: pnpm coverage:merge
         env:

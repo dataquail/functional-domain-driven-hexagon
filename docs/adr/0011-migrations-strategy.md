@@ -2,6 +2,7 @@
 
 - Status: Accepted; amended by [ADR-0038](0038-neon-behind-hyperdrive.md) — a deployed stage is migrated from Node against its Neon direct URL, over TLS when the URL asks for it
 - Date: 2026-04-24
+- Superseded: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — the app's migrations are forward-only SQL files in `crates/database/migrations`, applied by the Rust migrator, which keeps this ADR's history table (`public.effect_sql_migrations`) and its ids and names.
 
 ## Context and Problem Statement
 

@@ -6,16 +6,11 @@ description: >-
 runs:
   using: composite
   steps:
-    - name: Cache cargo and the wasm build
-      uses: actions/cache@v4
+    - name: Set up Rust
+      uses: ./.github/actions/setup-rust
       with:
-        path: |
-          ~/.cargo/bin/worker-build
-          ~/.cargo/registry
-          target
-        key: server-worker-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+        cache-key: server-worker
 
-    # rust-toolchain.toml pins the channel and the wasm32 target; rustup installs both.
     - name: Install worker-build
       shell: bash
       run: command -v worker-build || cargo install worker-build --version 0.9.0 --locked

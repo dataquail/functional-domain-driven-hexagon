@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-07-02
+- Superseded for the server: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — Rust module names cannot hold dots, so a stereotype is a file name inside a concept folder (`todo/root.rs`, `commands/create_todo/handler.rs`). The dotted names still hold in the TypeScript packages.
 
 ## Context and Problem Statement
 

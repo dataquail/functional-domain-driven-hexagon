@@ -1,9 +1,11 @@
 # Rewriting `@org/server` in Rust — the plan every worker follows
 
-Status: in progress, coordinated. This file is the single source of decisions for the rewrite.
-A worker that hits an ambiguity not settled here asks the coordinator (`orca orchestration ask`)
-rather than guessing on anything that would affect another worker's crate; local choices are the
-worker's own, recorded in its crate's `README.md` or in an ADR.
+Status: **complete** (2026-12-02). Kept as the historical plan the rewrite was carried out
+against; it is not maintained. The decisions that outlived it are ADR-0041 (the rewrite and its
+cutover), ADR-0042 (enforcement) and ADR-0043 (hosting), the crates' READMEs, and the
+working-memory digests in `.claude/rules/`. Paths below that name `packages/server`,
+`packages/jobs` or `packages/database` describe the tree before cutover deleted them; `pup.ron`
+was never written (ADR-0042).
 
 ## Scope
 
@@ -195,9 +197,11 @@ at cutover via a `check:rust` script.
 
 ## Phases
 
-0. Workspace skeleton, toolchain pin, lints, dependency pins, empty crates, `check:rust` script.
-1. In parallel: (a) `cqrs`, `unit-of-work`, `authz` libs; (b) `database` (+ migrations as SQL, migrator) and `contracts`; (c) architecture enforcement tooling against fixtures.
-2. `kernel`, `platform-infra`, `test-support`, `app` skeleton, and the `role` + `user` modules as the reference implementation of every convention.
-3. Modules: `organization` and `auth` in parallel; then `todos`, `billing`, `wallet` in parallel.
-4. `platform-worker` + `jobs` (Phase 4a, done: `platform-native` deleted, the stack's server Worker is the Rust build), dev/acceptance integration (web reaches the Rust server), the architecture rules completed over the real tree, cutover (delete `packages/server`, `packages/jobs`, server half of `packages/database`; update CLAUDE.md, `.claude/rules/`, ADRs).
-5. Deployment on Cloudflare Workers (`workers-rs`), or a recorded decision for an alternative.
+All done; each phase's outcome is recorded in the ADR named beside it.
+
+0. (done, ADR-0041) Workspace skeleton, toolchain pin, lints, dependency pins, empty crates, `check:rust` script.
+1. (done, ADR-0042) In parallel: (a) `cqrs`, `unit-of-work`, `authz` libs; (b) `database` (+ migrations as SQL, migrator) and `contracts`; (c) architecture enforcement tooling against fixtures.
+2. (done) `kernel`, `platform-infra`, `test-support`, `app` skeleton, and the `role` + `user` modules as the reference implementation of every convention.
+3. (done) Modules: `organization` and `auth` in parallel; then `todos`, `billing`, `wallet` in parallel.
+4. (done, ADR-0041 "Cutover", ADR-0043) `platform-worker` + `jobs` (Phase 4a, done: `platform-native` deleted, the stack's server Worker is the Rust build), dev/acceptance integration (web reaches the Rust server), the architecture rules completed over the real tree, cutover (delete `packages/server`, `packages/jobs`, server half of `packages/database`; update CLAUDE.md, `.claude/rules/`, ADRs).
+5. (done, ADR-0043) Deployment on Cloudflare Workers (`workers-rs`), or a recorded decision for an alternative.
