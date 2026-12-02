@@ -1,8 +1,13 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
+use axum::http::{Request, header};
 use kernel::ports::{MailDeliveryError, MailMessage, Mailer};
 use serde::Serialize;
 use tracing::Instrument;
 use url::Url;
+
+use crate::runtime::HttpClient;
 
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
@@ -24,9 +29,9 @@ struct SendRequest<'a> {
 }
 
 /// `MAILER=mailpit`: Mailpit's HTTP send API; read what it delivered at `MAILPIT_URL`.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct MailpitMailer {
-    client: reqwest::Client,
+    client: Arc<dyn HttpClient>,
     send_url: Url,
     from_address: String,
     from_name: String,
@@ -34,7 +39,7 @@ pub struct MailpitMailer {
 
 impl MailpitMailer {
     pub fn new(
-        client: reqwest::Client,
+        client: Arc<dyn HttpClient>,
         mailpit_url: &Url,
         from_address: impl Into<String>,
         from_name: impl Into<String>,
@@ -73,14 +78,14 @@ impl Mailer for MailpitMailer {
             html: &message.html,
         };
         async {
-            self.client
-                .post(self.send_url.clone())
-                .json(&body)
-                .send()
-                .await
-                .map_err(failed)?
-                .error_for_status()
+            let request = Request::post(self.send_url.as_str())
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(serde_json::to_vec(&body).map_err(failed)?)
                 .map_err(failed)?;
+            let response = self.client.fetch(request).await.map_err(failed)?;
+            if !response.status().is_success() {
+                return Err(failed(format!("HTTP {}", response.status())));
+            }
             Ok(())
         }
         .instrument(tracing::info_span!("MailpitMailer.send"))

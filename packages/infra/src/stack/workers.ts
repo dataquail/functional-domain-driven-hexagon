@@ -28,7 +28,8 @@ const IDENTITY_WORKER_ENTRY = besideThisFile(
   "../../../identity/src/platform/worker/identity-worker.ts",
 );
 
-const SERVER_WORKER_ENTRY = besideThisFile("../../../server/src/platform/worker/main.ts");
+// worker-build's output (`pnpm build:server`), uploaded as built: index.js and index_bg.wasm.
+const SERVER_WORKER_ENTRY = besideThisFile("../../../../crates/platform-worker/build/index.js");
 
 const WEB_ROOT = besideThisFile("../../../web/");
 
@@ -212,6 +213,7 @@ export const serverWorker = Effect.fn("serverWorker")(function* (identity: Cloud
 
   const server = yield* Cloudflare.Worker("server", {
     main: yield* SERVER_WORKER_ENTRY,
+    bundle: false,
     dev: { port: SERVER_DEV_PORT, strictPort: true },
     crons: [HOURLY, EVERY_MINUTE],
     ...(yield* deployedPlatform("server")),

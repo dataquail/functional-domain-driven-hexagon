@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/contracts", "crates/database", "crates/jobs", "crates/kernel", "crates/platform-infra", "crates/platform-native", "crates/platform-worker", "crates/test-support", "crates/libs/*", "crates/modules/*/*", "xtask"]
+members = ["crates/app", "crates/contracts", "crates/database", "crates/jobs", "crates/kernel", "crates/platform-infra", "crates/platform-worker", "crates/test-support", "crates/libs/*", "crates/modules/*/*", "xtask"]
 exclude = ["vendor"]
 
 [workspace.lints.rust]

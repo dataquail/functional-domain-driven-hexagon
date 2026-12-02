@@ -75,32 +75,21 @@ package = "{module}-infrastructure"
 message = """
 A module's infrastructure crate implements its ports: its own domain, its own -imports crate (ACL \
 adapters only), the kernel, database, cqrs, and the third-party SDKs its clients wrap — each SDK \
-granted to the module whose client wraps it (`only`): http, url and base64 to auth's OIDC client, \
-reqwest, hmac and subtle to billing's Stripe client, sha2 to both. platform-infra is admitted for the \
+granted to the module whose client wraps it (`only`): url and base64 to auth's OIDC client, hmac \
+and subtle to billing's Stripe client, sha2 to both, http to whichever speaks the HttpClient port. platform-infra is admitted for the \
 persistence helpers a repository is written on (criteria_to_where, ColumnMap, WhereFragment) and \
-the IssuerTransport an OIDC client speaks — nothing else of it (infrastructure-platform-infra-helpers); its *_live adapters and composition pieces stay banned \
+the HttpClient port a client speaks — nothing else of it (infrastructure-platform-infra-helpers); its *_live adapters and composition pieces stay banned \
 (lives-only-at-composition-roots), since a shared Live is wired at a composition root. It never \
 names the interface crate — both are adapters, on opposite sides of the hexagon. Adding an SDK is \
-an edit to this list, in the open. http is admitted directly: the IssuerTransport port an OIDC \
-client is written over speaks http's Request and Response."""
+an edit to this list, in the open. Outbound HTTP goes through platform-infra's HttpClient port \
+(reqwest natively, fetch in the Worker), which speaks http's Request and Response, so http is \
+admitted and an HTTP client is not."""
 workspace = ["{module}-domain", "{module}-imports", "kernel", "database", "platform-infra", "cqrs"]
 external = [
-  "serde",
-  "serde_json",
-  "thiserror",
-  "uuid",
-  "time",
-  "async-trait",
-  "tracing",
-  "reqwest",
-  "hmac",
-  "sha2",
-  "subtle",
-  "base64",
-  "url",
-  "http",
+  "serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing",
+  "hmac", "sha2", "subtle", "base64", "url", "http",
 ]
-only = { base64 = ["auth"], http = ["auth"], url = ["auth"], reqwest = ["billing"], hmac = ["billing"], subtle = ["billing"], sha2 = ["auth", "billing"] }
+only = { base64 = ["auth"], http = ["auth", "billing"], url = ["auth"], hmac = ["billing"], subtle = ["billing"], sha2 = ["auth", "billing"] }
 dev_workspace = ["test-support"]
 dev_external = ["pretty_assertions", "tokio"]
 probe = { path = "crates/modules/todos/infrastructure", dependency = "todos-interface" }
@@ -373,42 +362,18 @@ dev_external = ["pretty_assertions"]
 probe = { path = "crates/app", dependency = "todos-application" }
 
 [[crate]]
-id = "platform-native"
-path = "crates/platform-native"
-package = "platform-native"
-message = """
-platform-native is the process entrypoint: tokio + axum serving app, the queue consumer and the \
-crons. It names app, platform-infra, jobs and database — never a module directly."""
-workspace = ["app", "platform-infra", "jobs", "database", "kernel"]
-external = ["tokio", "axum", "tower", "tower-http", "tracing", "tracing-subscriber", "futures", "serde_json", "thiserror"]
-dev_external = ["pretty_assertions", "tokio"]
-probe = { path = "crates/platform-native", dependency = "todos-module" }
-
-[[crate]]
 id = "platform-worker"
 path = "crates/platform-worker"
 package = "platform-worker"
 message = """
-platform-worker is the Cloudflare Worker entrypoint (ADR-0043, proposed): workers-rs serving app's \
-router, the queue consumer and the crons, one application per invocation. Beside platform-native's \
-names it takes cqrs (the envelope a queue carries) and the driver, since it opens the connections \
-the database crate pools inside a Worker — never a module directly."""
-workspace = ["app", "platform-infra", "database", "cqrs"]
+platform-worker is the production entrypoint, a Cloudflare Worker (ADR-0043): workers-rs serving \
+app's router, the queue consumer and the crons, one application per invocation. It names app, \
+platform-infra, jobs, database, cqrs (the envelope a queue carries) and the driver, since it opens \
+the connections the database crate pools inside a Worker — never a module directly."""
+workspace = ["app", "platform-infra", "jobs", "database", "cqrs"]
 external = [
-  "worker",
-  "tokio-postgres",
-  "axum",
-  "http",
-  "http-body-util",
-  "tower-service",
-  "async-trait",
-  "futures",
-  "serde_json",
-  "tracing",
-  "tracing-subscriber",
-  "getrandom",
-  "time",
-  "uuid",
+  "worker", "tokio-postgres", "axum", "http", "http-body-util", "tower-service", "async-trait", "futures",
+  "serde_json", "tracing", "tracing-subscriber", "getrandom", "time", "uuid", "url",
 ]
 probe = { path = "crates/platform-worker", dependency = "todos-module" }
 
@@ -431,9 +396,9 @@ path = "crates/jobs"
 package = "jobs"
 message = """
 jobs (= @org/jobs) are cron Effects over the database: they name database and the kernel, and \
-run under platform-native's scheduler — never a module."""
-workspace = ["database", "kernel", "platform-infra"]
-external = ["tokio", "tracing", "time", "thiserror", "async-trait"]
+run under the Worker's scheduled handler — never a module."""
+workspace = ["database"]
+external = ["tracing"]
 dev_external = ["pretty_assertions", "tokio"]
 probe = { path = "crates/jobs", dependency = "axum" }
 
@@ -1159,6 +1124,23 @@ rule cannot be `#[allow]`ed away like clippy's.)"""
 probe = { path = "crates/modules/todos/domain/src/todo/root_ops.rs", source = "pub fn create(x: Option<u8>) -> u8 { x.unwrap() }\n" }
 
 [[members]]
+id = "module-code-no-panics"
+check = "banned-calls"
+paths = [
+  "crates/modules/{module}/application/src/**",
+  "crates/modules/{module}/infrastructure/src/**",
+  "crates/modules/{module}/interface/src/**",
+]
+methods = ["unwrap", "expect", "unwrap_err", "expect_err", "unwrap_unchecked"]
+macros = ["panic", "unreachable", "todo", "unimplemented", "assert", "assert_eq", "assert_ne", "dbg"]
+message = """
+A module's use cases and adapters return their failures; they never panic. In the Worker a panic \
+aborts the instance and every request in flight on it (ADR-0043), and cqrs' catch_unwind cannot \
+turn it into the dispatch's defect there. A failure is a typed error, or a Defect the bus carries. \
+(Tests may unwrap; this rule cannot be `#[allow]`ed away like clippy's.)"""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "pub fn find(x: Option<u8>) -> u8 { x.expect(\"present\") }\n" }
+
+[[members]]
 id = "domain-is-synchronous"
 check = "no-async"
 paths = ["crates/modules/{module}/domain/src/**"]
@@ -1338,7 +1320,7 @@ deny = [
 ]
 message = """
 Building a bus takes the WHOLE routing table, so only a composition root (app, test-support, \
-platform-native) may (ADR-0006). A module publishes its own surface with the cqrs dispatcher and \
+platform-worker) may (ADR-0006). A module publishes its own surface with the cqrs dispatcher and \
 depends on the bus trait; a second event bus or unit of work is subscribers nobody notifies."""
 probe = { path = "crates/modules/todos/module/src/module.rs", source = "use cqrs::make_command_bus;\n" }
 
@@ -1432,12 +1414,13 @@ from = ["crates/modules/{module}/infrastructure/src/**"]
 deny = ["platform_infra::**"]
 allow = [
   "platform_infra::database::criteria_to_where", "platform_infra::database::ColumnMap",
-  "platform_infra::database::WhereFragment", "platform_infra::runtime::IssuerTransport",
+  "platform_infra::database::WhereFragment", "platform_infra::runtime::HttpClient",
+  "platform_infra::runtime::HttpClientError",
 ]
 message = """
 infrastructure takes platform-infra for exactly two things: the persistence helpers a repository \
-is written on (criteria_to_where, ColumnMap, WhereFragment) and the IssuerTransport an OIDC client \
-speaks. Anything else of it — HTTP, auth, the bus runtime, a shared Live — belongs to another tier."""
+is written on (criteria_to_where, ColumnMap, WhereFragment) and the HttpClient port a client \
+speaks (reqwest natively, fetch in the Worker). Anything else of it — HTTP, auth, the bus runtime, a shared Live — belongs to another tier."""
 probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "use platform_infra::http::HttpFailure;\n" }
 
 [[uses]]
@@ -1515,12 +1498,13 @@ from = [
   "crates/platform-infra/src/runtime/**", "crates/platform-infra/src/observability/**",
   "crates/platform-infra/src/auth/**", "crates/platform-infra/src/http/**", "crates/platform-infra/src/email/**",
 ]
-from_not = ["crates/platform-infra/src/email/daily_capped_mailer.rs"]
+from_not = ["crates/platform-infra/src/email/daily_capped_mailer.rs", "crates/platform-infra/src/email/mailer_live.rs"]
 deny = ["database::**", "crate::database::**", "crate::events::**"]
 message = """
 The host seams (runtime), the tracer, the auth middleware, the HTTP framework and the mail \
 transports reach no database — persistence is the repositories', the outbox's and the daily mail \
-cap's, which is the one mail piece that counts sends in Postgres."""
+cap's, which is the one mail piece that counts sends in Postgres (mailer_live composes it, so it \
+hands the cap its database)."""
 probe = { path = "crates/platform-infra/src/http/mod.rs", source = "use database::Database;\n" }
 
 [[uses]]

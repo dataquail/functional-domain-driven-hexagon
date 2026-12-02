@@ -337,9 +337,9 @@ pub fn table() -> Vec<Case> {
             expect: vec![DenyRefuses, Refuses("module-application")],
         },
         Case {
-            name: "cargo-deny: reqwest in an infrastructure crate (deny allows it; `only` keeps it to billing)",
+            name: "cargo-deny: reqwest in an infrastructure crate (outbound HTTP is the HttpClient port)",
             mutations: vec![depend("crates/modules/todos/infrastructure", "reqwest")],
-            expect: vec![DenyAllows, Refuses("module-infrastructure")],
+            expect: vec![DenyRefuses, Refuses("module-infrastructure")],
         },
         Case {
             name: "cargo-deny: openssl anywhere",

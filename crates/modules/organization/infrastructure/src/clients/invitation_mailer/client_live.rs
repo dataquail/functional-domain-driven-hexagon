@@ -6,22 +6,35 @@ use organization_domain::invitation::errors::InvitationEmailUndelivered;
 use organization_domain::ports::clients::invitation_mailer_client::{
     InvitationMailer, SendInvitationInput,
 };
-use time::{OffsetDateTime, UtcOffset};
+use time::{Month, OffsetDateTime, UtcOffset};
 
 use super::invitation_email::invitation_email;
 
 const SUBJECT: &str = "You're invited to join an organization";
 
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
+fn month_abbreviation(month: Month) -> &'static str {
+    match month {
+        Month::January => "Jan",
+        Month::February => "Feb",
+        Month::March => "Mar",
+        Month::April => "Apr",
+        Month::May => "May",
+        Month::June => "Jun",
+        Month::July => "Jul",
+        Month::August => "Aug",
+        Month::September => "Sep",
+        Month::October => "Oct",
+        Month::November => "Nov",
+        Month::December => "Dec",
+    }
+}
 
 /// `Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" })` in UTC, which is
 /// how the TS adapter labels the expiry: `Jan 8, 2026, 3:05 PM`, a narrow no-break space before
 /// the meridiem.
 fn expires_label(at: OffsetDateTime) -> String {
     let at = at.to_offset(UtcOffset::UTC);
-    let month = MONTHS[usize::from(u8::from(at.month())) - 1];
+    let month = month_abbreviation(at.month());
     let (hour, meridiem) = match at.hour() {
         0 => (12, "AM"),
         hour @ 1..=11 => (hour, "AM"),

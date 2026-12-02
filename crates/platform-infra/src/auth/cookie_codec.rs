@@ -36,8 +36,7 @@ impl CookieCodec {
 
     /// The id a sealed value carries, if its signature is this secret's.
     pub fn verify(&self, raw: &str) -> Option<String> {
-        let dot = raw.rfind('.').filter(|&dot| dot > 0)?;
-        let (id, signature) = (&raw[..dot], &raw[dot + 1..]);
+        let (id, signature) = raw.rsplit_once('.').filter(|(id, _)| !id.is_empty())?;
         let expected = self.signature(id)?;
         let matches = signature.len() == expected.len()
             && bool::from(signature.as_bytes().ct_eq(expected.as_bytes()));

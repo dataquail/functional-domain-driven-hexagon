@@ -8,12 +8,15 @@ use cqrs::Envelope;
 use database::{Connect, ConnectError, ConnectFuture};
 use http_body_util::BodyExt;
 use platform_infra::events::{DomainEventQueue, QueueMessage, send_in_batches};
-use platform_infra::runtime::{IssuerTransport, IssuerTransportError};
+use platform_infra::runtime::{
+    EmailBinding, EmailBindingMessage, EmailBindingRefused, HttpClient, HttpClientError,
+};
+use worker::email::{EmailAddress, SendEmail, SendEmailBuilder};
 use worker::postgres_tls::PassthroughTls;
 use worker::send::{SendFuture, SendWrapper};
 use worker::{
-    Fetcher, Headers, Message, MessageExt, Method, Queue, QueueRetryOptionsBuilder, RequestInit,
-    RequestRedirect, Socket,
+    Fetch, Fetcher, Headers, Message, MessageExt, Method, Queue, QueueRetryOptionsBuilder,
+    RequestInit, RequestRedirect, Socket,
 };
 
 /// One connection per call, over a socket to Hyperdrive; its `Connection` is driven on the
@@ -76,50 +79,124 @@ impl DomainEventQueue for CloudflareDomainEventQueue {
     }
 }
 
-/// The identity issuer over the `IDENTITY` service binding; a redirect is returned, never followed.
-pub struct ServiceBindingIssuerTransport {
-    binding: SendWrapper<Fetcher>,
+/// Where a request goes: the platform's own `fetch`, or a service binding to another Worker.
+enum FetchTarget {
+    Global,
+    Binding(SendWrapper<Fetcher>),
 }
 
-impl ServiceBindingIssuerTransport {
-    pub fn new(binding: Fetcher) -> Self {
+/// `HttpClient` over workerd's fetch: Stripe and Mailpit over the global one, the identity issuer
+/// over the `IDENTITY` service binding. A redirect is returned, never followed.
+pub struct FetchHttpClient {
+    target: FetchTarget,
+}
+
+impl FetchHttpClient {
+    pub fn global() -> Self {
         Self {
-            binding: SendWrapper::new(binding),
+            target: FetchTarget::Global,
+        }
+    }
+
+    pub fn service_binding(binding: Fetcher) -> Self {
+        Self {
+            target: FetchTarget::Binding(SendWrapper::new(binding)),
         }
     }
 }
 
-fn unreachable_issuer(error: impl std::fmt::Display) -> IssuerTransportError {
-    IssuerTransportError {
+fn unsent(error: impl std::fmt::Display) -> HttpClientError {
+    HttpClientError {
         message: error.to_string(),
     }
 }
 
+fn request_init(parts: &http::request::Parts, body: &[u8]) -> RequestInit {
+    let mut init = RequestInit::new();
+    init.with_method(Method::from(parts.method.to_string()))
+        .with_headers(Headers::from(&parts.headers))
+        .with_redirect(RequestRedirect::Manual);
+    if !body.is_empty() {
+        init.with_body(Some(worker::js_sys::Uint8Array::from(body).into()));
+    }
+    init
+}
+
+async fn through_global_fetch(
+    url: String,
+    init: RequestInit,
+) -> Result<http::Response<Vec<u8>>, HttpClientError> {
+    let request = worker::Request::new_with_init(&url, &init).map_err(unsent)?;
+    let mut response = Fetch::Request(request).send().await.map_err(unsent)?;
+    let mut builder = http::Response::builder().status(response.status_code());
+    for (name, value) in response.headers().entries() {
+        builder = builder.header(name, value);
+    }
+    let body = response.bytes().await.map_err(unsent)?;
+    builder.body(body).map_err(unsent)
+}
+
+async fn through_binding(
+    binding: &Fetcher,
+    url: String,
+    init: RequestInit,
+) -> Result<http::Response<Vec<u8>>, HttpClientError> {
+    let response = binding.fetch(url, Some(init)).await.map_err(unsent)?;
+    let (parts, body) = response.into_parts();
+    let bytes = body.collect().await.map_err(unsent)?.to_bytes();
+    Ok(http::Response::from_parts(parts, bytes.to_vec()))
+}
+
 #[async_trait]
-impl IssuerTransport for ServiceBindingIssuerTransport {
+impl HttpClient for FetchHttpClient {
     async fn fetch(
         &self,
         request: http::Request<Vec<u8>>,
-    ) -> Result<http::Response<Vec<u8>>, IssuerTransportError> {
-        let binding = &self.binding;
+    ) -> Result<http::Response<Vec<u8>>, HttpClientError> {
+        let target = &self.target;
         SendFuture::new(async move {
             let (parts, body) = request.into_parts();
-            let mut init = RequestInit::new();
-            init.with_method(Method::from(parts.method.to_string()))
-                .with_headers(Headers::from(&parts.headers))
-                .with_redirect(RequestRedirect::Manual);
-            if !body.is_empty() {
-                init.with_body(Some(
-                    worker::js_sys::Uint8Array::from(body.as_slice()).into(),
-                ));
+            let init = request_init(&parts, &body);
+            let url = parts.uri.to_string();
+            match target {
+                FetchTarget::Global => through_global_fetch(url, init).await,
+                FetchTarget::Binding(binding) => through_binding(binding, url, init).await,
             }
-            let response = binding
-                .fetch(parts.uri.to_string(), Some(init))
+        })
+        .await
+    }
+}
+
+/// The Worker's `send_email` binding (Cloudflare Email Service), handed the structured message
+/// the TS server hands it.
+pub struct CloudflareEmailBinding {
+    binding: SendEmail,
+}
+
+impl CloudflareEmailBinding {
+    pub fn new(binding: SendEmail) -> Self {
+        Self { binding }
+    }
+}
+
+#[async_trait]
+impl EmailBinding for CloudflareEmailBinding {
+    async fn send(&self, message: EmailBindingMessage) -> Result<(), EmailBindingRefused> {
+        let binding = &self.binding;
+        SendFuture::new(async move {
+            let from = EmailAddress::new(&message.from_name, &message.from_email);
+            let builder = SendEmailBuilder::new_with_email_address_and_str(
+                &from,
+                &message.to,
+                &message.subject,
+            );
+            builder.set_text(&message.text);
+            builder.set_html(&message.html);
+            binding
+                .send_with_builder(&builder)
                 .await
-                .map_err(unreachable_issuer)?;
-            let (parts, body) = response.into_parts();
-            let bytes = body.collect().await.map_err(unreachable_issuer)?.to_bytes();
-            Ok(http::Response::from_parts(parts, bytes.to_vec()))
+                .map(|_| ())
+                .map_err(|error| EmailBindingRefused(format!("{error:?}")))
         })
         .await
     }

@@ -9,7 +9,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http::{Method, Request, header};
 use kernel::ports::{Clock, Crypto};
-use platform_infra::runtime::IssuerTransport;
+use platform_infra::runtime::HttpClient;
 use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -48,11 +48,11 @@ struct IssuerErrorDetail {
     code: Option<String>,
 }
 
-/// An authorization-code + PKCE relying party over `IssuerTransport`, with `client_secret_post`.
+/// An authorization-code + PKCE relying party over `HttpClient`, with `client_secret_post`.
 /// Discovery runs on first use, so the server boots while the issuer is unreachable.
 pub struct OidcClientLive {
     settings: OidcSettings,
-    transport: Arc<dyn IssuerTransport>,
+    transport: Arc<dyn HttpClient>,
     clock: Arc<dyn Clock>,
     crypto: Arc<dyn Crypto>,
     discovered: Mutex<Option<Discovery>>,
@@ -61,7 +61,7 @@ pub struct OidcClientLive {
 impl OidcClientLive {
     pub fn new(
         settings: OidcSettings,
-        transport: Arc<dyn IssuerTransport>,
+        transport: Arc<dyn HttpClient>,
         clock: Arc<dyn Clock>,
         crypto: Arc<dyn Crypto>,
     ) -> Self {

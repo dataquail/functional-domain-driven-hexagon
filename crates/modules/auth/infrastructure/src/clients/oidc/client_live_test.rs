@@ -6,7 +6,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http::{Request, Response, StatusCode};
 use kernel::testing::{CryptoFake, FixedClock};
-use platform_infra::runtime::{IssuerTransport, IssuerTransportError};
+use platform_infra::runtime::{HttpClient, HttpClientError};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use url::Url;
@@ -49,11 +49,8 @@ fn discovery_document() -> Value {
 }
 
 #[async_trait]
-impl IssuerTransport for ScriptedTransport {
-    async fn fetch(
-        &self,
-        request: Request<Vec<u8>>,
-    ) -> Result<Response<Vec<u8>>, IssuerTransportError> {
+impl HttpClient for ScriptedTransport {
+    async fn fetch(&self, request: Request<Vec<u8>>) -> Result<Response<Vec<u8>>, HttpClientError> {
         let url = request.uri().to_string();
         self.requested
             .lock()
@@ -67,7 +64,7 @@ impl IssuerTransport for ScriptedTransport {
         Response::builder()
             .status(status)
             .body(body.to_string().into_bytes())
-            .map_err(|error| IssuerTransportError {
+            .map_err(|error| HttpClientError {
                 message: error.to_string(),
             })
     }

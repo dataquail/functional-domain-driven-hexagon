@@ -67,13 +67,13 @@ pub fn number_from_string(input: &str) -> f64 {
 }
 
 fn non_decimal_integer(literal: &str) -> Option<f64> {
-    let radix = match literal.get(..2)? {
+    let (prefix, digits) = literal.split_at_checked(2)?;
+    let radix = match prefix {
         "0x" | "0X" => 16,
         "0o" | "0O" => 8,
         "0b" | "0B" => 2,
         _ => return None,
     };
-    let digits = &literal[2..];
     if digits.is_empty() {
         return Some(f64::NAN);
     }
@@ -88,8 +88,8 @@ fn non_decimal_integer(literal: &str) -> Option<f64> {
 }
 
 fn is_unsigned_decimal_literal(literal: &str) -> bool {
-    let (mantissa, exponent) = match literal.find(['e', 'E']) {
-        Some(index) => (&literal[..index], Some(&literal[index + 1..])),
+    let (mantissa, exponent) = match literal.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
         None => (literal, None),
     };
     let (integer, fraction) = match mantissa.split_once('.') {

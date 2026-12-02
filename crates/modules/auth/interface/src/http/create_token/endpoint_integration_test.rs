@@ -25,7 +25,7 @@ async fn mints_a_token_returns_the_plaintext_prefix_once_and_defaults_expiry() {
     assert!(
         !created
             .prefix
-            .contains(&created.token[created.prefix.len() + 1..])
+            .contains(created.token.get(created.prefix.len() + 1..).unwrap())
     );
     assert!(created.expires_at.is_some());
     assert!(!created.id.to_string().is_empty());

@@ -133,3 +133,16 @@ async fn a_module_built_twice_on_one_runtime_fails_assembly_with_its_duplicate_s
         BTreeSet::from(["organization.sendInvitationEmail".to_owned()])
     );
 }
+
+#[test]
+fn assembles_over_the_live_adapters() {
+    let database = Database::connect(&Config::new("postgres://localhost:1/unused_test")).unwrap();
+    let config = platform_infra::config::Config::for_tests();
+    let adapters = ApplicationAdapters::live(
+        &config,
+        Arc::new(UnreachableIssuer),
+        Arc::new(UnreachableIssuer),
+    );
+    let environment = ApplicationEnvironment::new(database, config, Authentication::Live, adapters);
+    assert!(build_application(environment).is_ok());
+}

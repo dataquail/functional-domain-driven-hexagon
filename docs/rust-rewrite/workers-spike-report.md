@@ -1,5 +1,8 @@
 # Spike: the Rust server as a Cloudflare Worker (workers-rs)
 
+> Historical: the spike that led to ADR-0043 (Accepted). Phase 4a made `crates/platform-worker` the
+> production server and moved the dev stack below into `packages/infra/src/stack/workers.ts`.
+
 Decision input for [ADR-0043](../adr/0043-rust-server-hosting.md). Date: 2026-12-02. Branch
 `zacharyweidenbach/rs-workers-spike`, on top of Phase 3 (modules: role, user, organization, auth).
 

@@ -9,18 +9,18 @@ pub use unit_of_work::testing::PassThroughUnitOfWork;
 
 use async_trait::async_trait;
 use axum::http::{Request, Response};
-use platform_infra::runtime::{IssuerTransport, IssuerTransportError};
+use platform_infra::runtime::{HttpClient, HttpClientError};
 
 /// An identity issuer no test reaches: every request answers as unreachable.
 pub struct UnreachableIssuer;
 
 #[async_trait]
-impl IssuerTransport for UnreachableIssuer {
+impl HttpClient for UnreachableIssuer {
     async fn fetch(
         &self,
         _request: Request<Vec<u8>>,
-    ) -> Result<Response<Vec<u8>>, IssuerTransportError> {
-        Err(IssuerTransportError {
+    ) -> Result<Response<Vec<u8>>, HttpClientError> {
+        Err(HttpClientError {
             message: "no identity issuer in tests".to_owned(),
         })
     }

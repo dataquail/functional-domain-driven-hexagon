@@ -15,7 +15,7 @@ use kernel::ports::{Clock, Crypto};
 use platform_infra::auth::CookieCodec;
 use platform_infra::config::Redacted;
 use platform_infra::cqrs_runtime::CqrsRuntime;
-use platform_infra::runtime::IssuerTransport;
+use platform_infra::runtime::HttpClient;
 use role_module::module::RoleModule;
 use user_module::module::UserModule;
 
@@ -44,7 +44,7 @@ pub struct AuthSettings {
 pub struct AuthReaches<'a> {
     pub role: &'a RoleModule,
     pub user: &'a UserModule,
-    pub issuer_transport: Arc<dyn IssuerTransport>,
+    pub issuer_transport: Arc<dyn HttpClient>,
 }
 
 /// The auth module's dispatch surfaces, and the http deps its endpoints resolve per request.

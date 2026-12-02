@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/contracts", "crates/database", "crates/jobs", "crates/kernel", "crates/platform-infra", "crates/platform-native", "crates/platform-worker", "crates/test-support", "crates/libs/*", "crates/modules/*/*", "xtask"]
+members = ["crates/app", "crates/contracts", "crates/database", "crates/jobs", "crates/kernel", "crates/platform-infra", "crates/platform-worker", "crates/test-support", "crates/libs/*", "crates/modules/*/*", "xtask"]
 
 [workspace.package]
 version = "0.0.0"
@@ -27,6 +27,11 @@ expect_used = "deny"
 panic = "deny"
 todo = "deny"
 unimplemented = "deny"
+# A Worker aborts on panic (ADR-0043): no slice index, string slice or `unreachable!` either.
+indexing_slicing = "deny"
+string_slice = "deny"
+unreachable = "deny"
+panic_in_result_fn = "deny"
 dbg_macro = "deny"
 print_stdout = "deny"
 

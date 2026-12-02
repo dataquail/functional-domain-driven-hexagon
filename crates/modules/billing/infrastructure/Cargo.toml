@@ -16,9 +16,9 @@ billing-imports = { path = "../imports" }
 cqrs = { path = "../../../libs/cqrs" }
 database = { path = "../../../database" }
 hmac.workspace = true
+http.workspace = true
 kernel = { path = "../../../kernel", features = ["application"] }
 platform-infra = { path = "../../../platform-infra" }
-reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

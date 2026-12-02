@@ -58,7 +58,7 @@ const webServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => {
       // is what makes the override stick. SIGINT stops the whole stack, its
       // detached sidecar included.
       name: "workers",
-      command: "pnpm -F @org/infra exec alchemy dev",
+      command: "pnpm build:server && pnpm -F @org/infra exec alchemy dev",
       url: `${WEB_PROBE_URL}/api/auth/me`,
       cwd: "../../",
       env: { ...process.env, DATABASE_URL: target.databaseUrl, APP_URL },
