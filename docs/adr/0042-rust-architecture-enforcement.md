@@ -19,7 +19,7 @@ fallback if cargo-pup could not run here.
 Three tools, one policy file, one proof gate:
 
 - **`crates/architecture.toml`** is the Rust manifest, read by `cargo xtask arch`. It is data: every rule has an
-  `id`, a didactic `message` (what to do) and a `probe` it must refuse. 111 rules today.
+  `id`, a didactic `message` (what to do) and a `probe` it must refuse. 134 rules today, plus `[slack]`.
 - **`cargo xtask arch`** (syn, walkdir, globset, toml, cargo_metadata) checks the real tree and prints
   `error[rule]: … --> file:line = help: message`, exiting non-zero. It compiles the manifest and runs every rule
   against its own probe in memory first; a rule that does not refuse its probe stops the run (anti-vacuity, as
@@ -31,7 +31,7 @@ Three tools, one policy file, one proof gate:
   `cargo metadata`, parse — asserting the rule fires; then a hand-written table of allowed cases, the gaps a weaker
   tool would leave, and cargo-deny's bans run against the same fixture with the real `deny.toml`. It also fails if
   the fixture baseline is not clean, or if any rule selects nothing in the fixture (goodbones' "vacant"). Today:
-  **134 refused, 24 allowed**.
+  **196 refused, 38 allowed**, 38 of them over a copy of the real tree.
 - `pnpm lint:rust-architecture` = `cargo xtask arch && cargo deny --log-level error check`;
   `pnpm lint:rust-probes` = `cargo xtask arch-probes`; both are in `pnpm check:rust`.
 
@@ -151,6 +151,186 @@ now reads `^{module}(_[a-z]+)*_access_(…)$`: a consumer qualifier (`user_sign_
 names a second subset, as `userSignInAccessQueries` does in TypeScript, while the module prefix
 stays bound.
 
+### The audit: every goodbones node and rule, and its Rust counterpart (Phase 4c)
+
+Every node of `packages/server/architecture.yaml`, the server-relevant parts of the root manifest
+(`deny`, `exports`, `graph`, `limits`), the `scripts/lint-rules/*` that reach the server and the edge
+table of `scripts/architecture-edges.mjs`, walked against the finished tree (all seven modules,
+platform-worker, jobs). **M** = mapped to an existing Rust check, **N** = a rule this audit added,
+**D** = dropped on purpose, with the reason. Rule ids are `crates/architecture.toml`'s unless marked
+`deny.toml`, _cargo_ (the crate graph / compiler) or _clippy_.
+
+| #   | goodbones node / rule                                                              | Rust counterpart                                                                                             |     |
+| --- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --- |
+| 1   | server `surface: no-default-exports`                                               | — Rust has no default export                                                                                 | D   |
+| 2   | server `surface: no export *`                                                      | `no-whole-library-imports` for the libraries; a `pub use x::*` re-export elsewhere is not policed            | D   |
+| 3   | server `name: kebab-case`                                                          | `snake-case`                                                                                                 | M   |
+| 4   | `platform/worker/main.ts` imports / importedBy                                     | crate kind `platform-worker`; no kind lists it, so nothing depends on it (real-tree edge: app → it refused)  | M   |
+| 5   | `platform/worker/main.ts` surface (workerd reads every export)                     | — workers-rs registers handlers by `#[event]`, not by export                                                 | D   |
+| 6   | `globals/application/ddd/` imports (cqrs, unit-of-work only)                       | `kernel-ddd-is-domain-safe`                                                                                  | N   |
+| 7   | `ddd/specification.ts` (effect only)                                               | `kernel-ddd-is-domain-safe`                                                                                  | N   |
+| 8   | `ddd/ids/` imports nothing                                                         | `kernel-ids-are-leaves`                                                                                      | N   |
+| 9   | `globals/application/ports/` (cqrs)                                                | kernel kind `optional`: cqrs, authz, async-trait only behind the `application` feature                       | N   |
+| 10  | `globals/infrastructure/` imports                                                  | crate kind `platform-infra`                                                                                  | M   |
+| 11  | `infrastructure/auth/` (no database)                                               | `platform-seams-name-no-persistence`                                                                         | N   |
+| 12  | `infrastructure/config/` (effect only)                                             | `platform-config-is-a-leaf`                                                                                  | N   |
+| 13  | `infrastructure/cqrs/` (no `@org/database`)                                        | — `cqrs_runtime` builds the durable unit of work over the database client, which TS did in `main.ts`         | D   |
+| 14  | `infrastructure/database/criteria-to-sql.ts` (no `@org/database`)                  | — Rust `criteria_to_where` emits the database crate's `SqlParam`                                             | D   |
+| 15  | `infrastructure/events/`                                                           | crate kind `platform-infra`                                                                                  | M   |
+| 16  | `infrastructure/observability/` (config only)                                      | `platform-seams-name-no-persistence`                                                                         | N   |
+| 17  | `infrastructure/runtime/` (host seams, no database)                                | `platform-seams-name-no-persistence`                                                                         | N   |
+| 18  | `infrastructure/email/ports/`                                                      | `kernel::ports::mailer`, under the kernel kind                                                               | M   |
+| 19  | `infrastructure/email/adapters/` (no database)                                     | `platform-seams-name-no-persistence` (mailer_live composes the cap, so it is exempted with it)               | N   |
+| 20  | `infrastructure/email/quota/` (database; never a concrete transport)               | `platform-seams-name-no-persistence` exemption + `mail-cap-wraps-any-transport`                              | N   |
+| 21  | `framework/http/api.ts`, `http-endpoint.ts` (no module)                            | _cargo_: platform-infra's kind names no module                                                               | M   |
+| 22  | `framework/middlewares/` (no database)                                             | `platform-seams-name-no-persistence` (`auth/`, `http/`)                                                      | N   |
+| 23  | `framework/modules/`                                                               | — no Rust counterpart folder; app composes modules                                                           | D   |
+| 24  | `modules/{module}/` deny a Live                                                    | `lives-only-at-composition-roots`                                                                            | M   |
+| 25  | `modules/{module}/` deny another module except exports/platform/module             | _cargo_: module kinds name no peer crate except `-exports` (imports) and `-module` (module)                  | M   |
+| 26  | `modules/{module}/` deny another module's `platform.ts`                            | `platform-surface-only-at-roots`                                                                             | N   |
+| 27  | `modules/{module}/` importedBy modules and tests                                   | _cargo_: only module, app and test-support kinds list `*-module`                                             | M   |
+| 28  | `*.platform.ts` imports: no adapter but a client live/fake                         | `platform-reexports-no-adapters`                                                                             | N   |
+| 29  | `*.platform.ts` importedBy the roots                                               | _cargo_ + `platform-surface-only-at-roots`                                                                   | M   |
+| 30  | `*.platform.ts` surface: re-exports only                                           | `platform-reexports-only`                                                                                    | M   |
+| 31  | `*.imports.ts` imports exports only                                                | crate kind `module-imports` (`*-exports`)                                                                    | M   |
+| 32  | `*.imports.ts` importedBy acl / events                                             | `infrastructure-imports-only-in-acl`, `interface-imports-only-in-events`                                     | M   |
+| 33  | `*.module.ts` imports / importedBy                                                 | crate kind `module-module` (`*-module`)                                                                      | M   |
+| 34  | `*.exports.ts` importedBy imports                                                  | crate kinds + `deny.toml` `<m>-exports` wrappers                                                             | M   |
+| 35  | `*.exports.ts` surface: `<module>Access*` names, no re-export                      | `exports-declare-grants-only`                                                                                | M   |
+| 36  | `commands/` imports                                                                | `commands-no-database` + _cargo_                                                                             | M   |
+| 37  | `commands/*.handler.ts` requires test                                              | `command-handler-test`                                                                                       | M   |
+| 38  | handler surface `one-handler-export`                                               | `one-handler-per-file`                                                                                       | M   |
+| 39  | handler surface `camel-case-value-exports`                                         | _rustc_ `non_snake_case` / `non_upper_case_globals`                                                          | M   |
+| 40  | `queries/` imports (ids, acl ports, database)                                      | `queries-read-models-only`                                                                                   | M   |
+| 41  | `queries/*.handler.ts` requires integration test                                   | `query-handler-integration-test`                                                                             | M   |
+| 42  | `event-handlers/` imports                                                          | `event-handlers-like-commands`                                                                               | M   |
+| 43  | `event-handlers/*.handler.ts` requires test                                        | `event-handler-test`                                                                                         | M   |
+| 44  | `sagas/` imports (events, ids, commands' messages)                                 | `sagas-bus-only`                                                                                             | M   |
+| 45  | `sagas/*.saga.ts` requires test                                                    | `saga-test`                                                                                                  | M   |
+| 46  | `policies/` imports (read models only)                                             | `policies-read-models-only`                                                                                  | M   |
+| 47  | `infrastructure/` deny interface                                                   | _cargo_: the infrastructure kind does not list `{module}-interface`                                          | M   |
+| 48  | `infrastructure/repositories/` deny commands, queries, bus                         | `repositories-dumb-persistence` (now also no client, no ACL adapter)                                         | M   |
+| 49  | `repositories/` allow criteria-to-sql, translate-database-errors only              | `infrastructure-platform-infra-helpers`                                                                      | N   |
+| 50  | `infrastructure/clients/` imports (declared SDKs, config, issuer transport)        | infrastructure kind `only` + `sdks-only-in-clients` + `infrastructure-platform-infra-helpers`                | N   |
+| 51  | client adapter → `@org/database` refused (edge)                                    | `clients-no-persistence`                                                                                     | N   |
+| 52  | `infrastructure/acl/` imports (imports gateway, acl ports, cqrs)                   | `acl-adapters-translate-only` + `infrastructure-imports-only-in-acl`                                         | N   |
+| 53  | `interface/http/`, `interface/cli/` imports                                        | `endpoints-reach-use-cases` (now also no persistence, events, mail or bus runtime)                           | M   |
+| 54  | `ports/clients` importedBy port-consumers (httpDeps)                               | `endpoint-groups-wire-client-ports`; endpoints themselves may no longer name a client port                   | N   |
+| 55  | `*.endpoint-groups.ts` named like `{module}`                                       | — the file is always `endpoint_groups.rs`                                                                    | D   |
+| 56  | `*.endpoint.ts` requires integration test; login/logout `requiresNot`              | `endpoint-integration-test`, `login-logout-endpoint-unit-token`                                              | M   |
+| 57  | `*.util.ts` imports: a leaf                                                        | `interface-utils-are-leaves` (contracts and platform-infra's HTTP vocabulary allowed: Rust utils map errors) | N   |
+| 58  | `*.util.ts` requires test                                                          | `util-test`                                                                                                  | M   |
+| 59  | `interface/events/` imports                                                        | `event-adapters-translate`, `interface-imports-only-in-events`                                               | M   |
+| 60  | `*.event-adapter.ts` requires test                                                 | `event-adapter-test`                                                                                         | M   |
+| 61  | `domain/` imports (effect, ddd)                                                    | crate kind `module-domain` + `domain-kernel-without-application` + `domain-no-ambient-io`                    | M   |
+| 62  | `domain/domain-services/` imports (any subdomain)                                  | `subdomain-isolation` (`from_not` domain_services)                                                           | M   |
+| 63  | `*.domain-service.ts` requires test                                                | `domain-service-test`                                                                                        | M   |
+| 64  | `ports/clients/*.client.ts`, `ports/acl/*.acl.ts` require adapter trios            | `client-port-adapters`, `acl-port-adapters`                                                                  | M   |
+| 65  | `ports/acl` importedBy acl-port-consumers (not endpoints)                          | `endpoints-reach-use-cases`                                                                                  | M   |
+| 66  | port surface `port-declares-no-value`                                              | `ports-declare-types-only`                                                                                   | M   |
+| 67  | `domain/{subdomain}/` imports own subdomain                                        | `subdomain-isolation`                                                                                        | M   |
+| 68  | `*.root.ts` named like `{subdomain}`                                               | `root-named-for-subdomain`                                                                                   | M   |
+| 69  | `*.root-ops.ts` importedBy domain, command handlers, the repository fake           | `root-ops-only-from-command-handlers`                                                                        | M   |
+| 70  | `*.root-ops.ts` requires test                                                      | `root-ops-test`                                                                                              | M   |
+| 71  | `constituent-ops` importedBy domain only                                           | `constituent-ops-are-domain-private`                                                                         | N   |
+| 72  | `constituent-ops`, `specification` require tests                                   | `constituent-ops-test`, `specification-test`                                                                 | M   |
+| 73  | `*.repository.ts` importedBy (no endpoint, policy, event adapter)                  | the tier rules 40, 46, 53, 59                                                                                | M   |
+| 74  | `*.repository.ts` requires live + fake + integration test                          | `repository-port-adapters`                                                                                   | M   |
+| 75  | `*.repository.ts` members (find\* vs write vocabulary)                             | `repository-vocabulary`                                                                                      | M   |
+| 76  | `test-utils/` imports                                                              | crate kind `test-support`                                                                                    | M   |
+| 77  | the four test-file kinds (`server-*-test-file`)                                    | — a Rust test sees its crate's deps; the kinds' `dev_*` lists are the equivalent                             | D   |
+| 78  | `test-exports-nothing`                                                             | — a private `#[cfg(test)] mod` cannot be named; `test-modules-are-cfg-test`                                  | D   |
+| 79  | root `deny`: nothing imports a spec file                                           | `test-modules-are-cfg-test`                                                                                  | M   |
+| 80  | root `deny`: the SQL driver only in `@org/database`                                | `deny.toml` tokio-postgres / deadpool-postgres wrappers                                                      | M   |
+| 81  | root `deny`: the RPC transport behind cqrs                                         | — no RPC transport in the Rust server                                                                        | D   |
+| 82  | root `deny`: Alchemy only in `@org/infra`                                          | — Alchemy is not a Rust dependency                                                                           | D   |
+| 83  | root `deny`: Better Auth only in `@org/identity`                                   | — the identity Worker stays TypeScript; no kind grants an IdP library                                        | D   |
+| 84  | root `deny`: visual libraries only in component primitives                         | — frontend                                                                                                   | D   |
+| 85  | root `deny`: `cloudflare:workers` only in `platform/worker/`                       | `deny.toml` `worker` wrapped by `platform-worker`                                                            | N   |
+| 86  | `exports: bus-factories-at-composition-roots`                                      | `bus-factories-at-composition-roots`                                                                         | M   |
+| 87  | `exports: no-whole-server-utils-imports`                                           | `no-whole-library-imports`                                                                                   | M   |
+| 88  | `exports: no-effect-namespace-imports`                                             | — Effect-only                                                                                                | D   |
+| 89  | `graph: no-cycles`                                                                 | _cargo_ refuses crate cycles; module cycles inside a crate are legal Rust                                    | M   |
+| 90  | `graph: no-orphans`                                                                | `declared-modules`                                                                                           | M   |
+| 91  | `reach: domain-reaches-no-adapter`, `use-cases-reach-no-adapter`                   | _cargo_: domain and application kinds list no adapter crate                                                  | M   |
+| 92  | `reach: globals-reach-modules-only-through-barrels`                                | _cargo_: platform-infra lists no module; app reaches `*-module` only                                         | M   |
+| 93  | `reach: contracts-reach-nothing`                                                   | crate kind `contracts`                                                                                       | M   |
+| 94  | `reach: web-never-reaches-the-server`                                              | — frontend                                                                                                   | D   |
+| 95  | `limits.unrestricted` / `partial`                                                  | — every crate kind is an allowlist; there is no unrestricted tier to cap                                     | D   |
+| 96  | `limits.coverage` (rule reach per family)                                          | — replaced by the fixture's vacancy check (`arch-probes`)                                                    | D   |
+| 97  | `conformance.vacant`                                                               | `arch-probes`: every rule must select something in the fixture                                               | M   |
+| 98  | `conformance.slack`                                                                | `allowlist-slack`, `[slack] ceiling = 0`                                                                     | N   |
+| 99  | `conformance.concentration`                                                        | crate kind `only`: a per-module grant is written per module                                                  | N   |
+| 100 | `conformance.residue`, campaigns, the baseline                                     | — no carried debt; every module file is under a closed `[[folder]]`                                          | D   |
+| 101 | `local/no-cross-schema-sql-access`                                                 | `no-cross-schema-sql`                                                                                        | M   |
+| 102 | `local/no-array-push-spread`                                                       | — no Rust analogue                                                                                           | D   |
+| 103 | `local/no-deep-relative-imports`, `no-relative-import-outside-package`             | — `crate::` paths; _cargo_ for the package boundary                                                          | D   |
+| 104 | edge table, refused rows naming the server (≈ 100)                                 | the rule each row's target falls under, above; 38 of them re-run over the real tree (below)                  | M   |
+| 105 | edge rows for node:crypto, effect/rpc, Alchemy, Better Auth, web, jobs → contracts | — no Rust meaning, or covered by a crate kind (jobs, contracts)                                              | D   |
+
+**Totals: 105 rows — 61 mapped, 23 new, 21 dropped.** The new rules beyond the TS policy, each with a probe:
+`no-unsafe-code` and `workspace-forbids-unsafe` (below), `application-no-ambient-io` (the ADR-0040 Clock / Crypto
+ports for use cases), `domain-digests-only-in-domain-services`, `base64-only-where-secrets-are-minted`,
+`interface-encodes-in-utils`, `endpoint-groups-wire-client-ports`, and the crate-kind fields `only` (an external
+granted to named modules) and `optional` (a dependency only a named feature turns on).
+
+### Narrowed allowlists
+
+The module workers' additions, each cut to its use:
+
+- `sha2`: module-domain → auth only, and only in `domain_services/`; module-infrastructure → auth and billing, only in
+  `clients/`.
+- `base64`: module-application → auth only, only in `commands/`; module-interface → auth only, only in `*_util.rs`;
+  module-infrastructure → auth only, only in `clients/`.
+- `http`, `url`, `hmac`, `subtle`: module-infrastructure → the module whose client speaks them (http: auth, billing;
+  url: auth; hmac, subtle: billing), only in `clients/`.
+- `platform-infra` in infrastructure: only `criteria_to_where`, `ColumnMap`, `WhereFragment` and the `HttpClient`
+  port (`infrastructure-platform-infra-helpers`).
+- client ports in endpoints: only from `endpoint_groups.rs`; the unused `{module}_infrastructure::clients::*::client`
+  grant is gone.
+- `unit-of-work-core` in cqrs: must stay optional, enabled only by `testing` (`optional`).
+- `kernel`'s cqrs, authz, async-trait: optional, enabled only by `application`.
+- Slack removed 65 entries no crate took — among them module-domain's `cqrs-core` / `unit-of-work-core` (a domain
+  gets the vocabulary through the kernel), module-infrastructure's `{module}-application`, `unit-of-work`,
+  `openidconnect`, `rand`, `futures`, module-interface's `cookie`, `tower`, `tracing`, platform-infra's
+  `openidconnect`, `rustls`, `tower-http`, and lib-authz's `cqrs`. A kind whose every crate takes nothing yet (jobs'
+  stub) counts as vacant, not slack — goodbones' rule for a tier declared ahead of its first file.
+
+### Real-tree edges (`lint:edges` over the finished tree)
+
+`arch-probes` now also copies the real workspace (root manifests, `crates/`, `xtask/src`) and requires it to pass
+every rule, slack included, then runs 38 edges against it with expected verdicts — todos-domain → database refused,
+todos-application → organization-exports refused (xtask and cargo-deny), todos-imports → organization-exports
+allowed, organization's ACL adapter → its imports gateway allowed and → database refused, wallet's event adapter →
+its imports gateway allowed, a todos endpoint → the gateway refused, a query → the repository or the root refused and
+→ a branded id allowed, app → platform-worker and → workers-rs refused, `unsafe {}` in platform-worker, xtask and a
+test refused, and database dropping `bytes` refused as slack. Edges that only add a source line run in memory over
+the loaded tree; dependency edges run on a disk copy through `cargo metadata` and cargo-deny.
+`cargo xtask arch-facts [prefix]` prints the paths the parser reads per file — goodbones' `architecture facts` —
+which every new `[[uses]]` rule above was written against.
+
+### Unsafe
+
+`unsafe_code = "forbid"` is set once in `[workspace.lints.rust]` and reaches every member through `[lints] workspace
+= true` (`lints-workspace`), platform-worker and xtask included; every target root repeats `#![forbid(unsafe_code)]`
+(`forbid-unsafe-code`). Two checks were added: `workspace-forbids-unsafe` refuses a root manifest that relaxes the
+level, and `no-unsafe-code` reads every file's tokens — tests and macro bodies included, comments and strings not —
+so `unsafe` fails `arch` even in a crate that dropped both lints. That matters for platform-worker most: its `lib.rs` is `#![cfg(target_arch = "wasm32")]`, so a host
+`cargo clippy` compiles none of it, and only the wasm build or the token scan would see an `unsafe` block there. cargo-geiger was not added: its job (counting
+`unsafe` in our own code) is what `no-unsafe-code` does, and its dependency-tree report reads every registry crate on
+every run.
+
+### Coverage: one merged number, a ratchet
+
+`pnpm coverage:rust` (`cargo xtask coverage`) runs the unit suite and the integration suite (`DATABASE_URL_TEST`,
+`--test-threads=1`) under one cargo-llvm-cov instrumentation and reports once, failing under the floors in
+`coverage-rust.toml` — the TS rule's shape: neither suite is gated alone, the floors are the measured value rounded
+down, and they rise, never fall. platform-worker and xtask are not instrumented (no test reaches a workerd entrypoint
+or the task runner); test files, `tests/` and `src/bin/` entrypoints are outside the report. Measured at Phase 4c:
+**lines 90.86%, regions 87.37%, functions 87.69%** → floors 90 / 87 / 87. Install with
+`cargo install --locked cargo-llvm-cov` and `rustup component add llvm-tools-preview`. It is a named gate beside
+`check:rust`, as `pnpm coverage` is beside `check:all`, because it needs the database.
+
 ### Consciously dropped
 
 - **Per-test-kind allowlists** (`server-unit-test-file` …): a Rust test is a module of the crate it tests and sees
@@ -164,8 +344,9 @@ stays bound.
 - **Fine tiers inside `kernel` and `platform-infra`** (globals' `ddd/`, `ports/`, `auth/`, `config/` …): those crates
   do not exist yet; their crate kinds hold the coarse boundary, and Phase 2 adds `[[folder]]`/`[[uses]]` rules for
   their layout when it is written.
-- **Baseline, campaigns, coverage floors, conformance ceilings**: there is no carried debt to ledger; vacancy is
-  measured against the fixture by `arch-probes`.
+- **Baseline, campaigns, rule-coverage floors, the residue/vacant/concentration ceilings**: there is no carried debt
+  to ledger; vacancy is measured against the fixture by `arch-probes`, slack by `allowlist-slack` (ceiling 0), and
+  concentration answered by per-module `only` grants.
 - **cargo-pup and `clippy.toml` per-tier `disallowed-methods`**: replaced by the xtask rules above.
 
 ## Consequences
@@ -175,7 +356,11 @@ stays bound.
 - `bus-factories-at-composition-roots` names the libraries' real factories (`make_command_bus`, `make_query_bus`,
   `merge_dispatch_tables`, `EventBusBuilder`, `make_unhandled_failures`, `make_unit_of_work`,
   `make_durable_unit_of_work`); the platform-infra `*_live` names are still a guess Phase 2 reconciles.
-- `arch-probes` needs cargo-deny installed (`cargo install --locked cargo-deny`) and takes about fifteen seconds.
+- `arch-probes` needs cargo-deny installed (`cargo install --locked cargo-deny`) and takes about two and a half minutes
+  in a debug build: every dependency edge is a disk copy through `cargo metadata`.
+- `platform-surface-only-at-roots` admits `*_module::platform::*Module` from another module's `module` crate: the
+  real `module.rs` files name `RoleModule` through `platform`, where TS names `role.module.ts`. Moving the record to
+  the module crate's root is a follow-up for the module owners; the allowance then tightens to roots only.
 - Allowlists are deliberately tight for module crates and generous for platform crates; widening one is an edit to
   `crates/architecture.toml`, in review.
 

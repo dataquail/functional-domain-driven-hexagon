@@ -72,14 +72,15 @@ pub enum Mutation {
     },
 }
 
+type PathCache = BTreeMap<(String, bool), std::rc::Rc<Vec<crate::syntax::PathRef>>>;
+
 pub struct Cx<'a> {
     pub tree: &'a SourceTree,
     pub workspace: &'a Workspace,
     pub parsed: BTreeMap<&'a str, Result<syn::File, String>>,
     pub shared: &'a Shared,
     /// `collect_paths` per (file, include_tests), computed once however many rules read it.
-    pub paths:
-        std::cell::RefCell<BTreeMap<(String, bool), std::rc::Rc<Vec<crate::syntax::PathRef>>>>,
+    pub paths: std::cell::RefCell<PathCache>,
 }
 
 impl Cx<'_> {

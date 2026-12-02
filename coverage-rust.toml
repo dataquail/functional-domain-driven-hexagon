@@ -1,0 +1,10 @@
+# Merged unit + integration coverage floors for `pnpm coverage:rust` (ADR-0042). A ratchet: set each to the
+# measured value rounded down, raise it when coverage rises, never lower it to make a red run green.
+# platform-worker (the workerd entrypoint) and xtask are not instrumented: no test can reach them.
+exclude_packages = ["platform-worker", "xtask"]
+ignore_filename_regex = '(_test\.rs$|/tests/|/src/bin/)'
+
+[floors]
+lines = 90
+regions = 87
+functions = 87

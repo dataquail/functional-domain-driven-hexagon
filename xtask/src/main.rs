@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod coverage;
 mod engine;
 mod manifest;
 mod pattern;
@@ -103,8 +104,9 @@ fn main() -> ExitCode {
         ),
         Some("arch-probes") => load_engine(&repo_root())
             .and_then(|engine| probes::run(&engine, &repo_root(), &mut stderr)),
+        Some("coverage") => coverage::run(&repo_root()),
         other => Err(format!(
-            "unknown xtask {other:?}; expected one of: arch [--root DIR], arch-probes, arch-facts [PREFIX]"
+            "unknown xtask {other:?}; expected one of: arch [--root DIR], arch-probes, arch-facts [PREFIX], coverage"
         )),
     };
     match result {
