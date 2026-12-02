@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "crates/libs/*", "crates/modules/*/*", "xtask"]
-exclude = ["crates/libs", "crates/modules"]
+members = ["crates/app", "crates/contracts", "crates/database", "crates/jobs", "crates/kernel", "crates/platform-infra", "crates/platform-native", "crates/test-support", "crates/libs/*", "crates/modules/*/*", "xtask"]
 
 [workspace.package]
 version = "0.0.0"
@@ -45,6 +44,9 @@ tokio-postgres = { version = "=0.7.18", features = ["with-uuid-1", "with-time-0_
 deadpool-postgres = "=0.15.0"
 tokio-postgres-rustls = "=0.14.0"
 rustls = { version = "=0.23.47", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "=1.0.12"
+url = "=2.5.9"
+bytes = "=1.12.2"
 
 # Data
 serde = { version = "=1.0.229", features = ["derive"] }

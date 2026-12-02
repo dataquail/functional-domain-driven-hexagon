@@ -1,0 +1,5 @@
+ALTER TABLE "user".users ALTER COLUMN country DROP NOT NULL;
+
+ALTER TABLE "user".users ALTER COLUMN street DROP NOT NULL;
+
+ALTER TABLE "user".users ALTER COLUMN postal_code DROP NOT NULL;
