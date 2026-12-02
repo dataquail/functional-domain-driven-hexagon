@@ -25,6 +25,7 @@ dependencies = [
  "auth-module",
  "authz",
  "axum",
+ "billing-module",
  "cqrs",
  "database",
  "kernel",
@@ -274,6 +275,117 @@ name = "base64ct"
 version = "1.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
+
+[[package]]
+name = "billing-application"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "authz",
+ "billing-domain",
+ "billing-infrastructure",
+ "cqrs",
+ "database",
+ "futures",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "test-support",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "unit-of-work",
+ "uuid",
+]
+
+[[package]]
+name = "billing-domain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "billing-imports"
+version = "0.0.0"
+dependencies = [
+ "organization-exports",
+ "role-exports",
+]
+
+[[package]]
+name = "billing-infrastructure"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "billing-domain",
+ "billing-imports",
+ "cqrs",
+ "database",
+ "hmac",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "test-support",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "billing-interface"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "billing-application",
+ "billing-domain",
+ "billing-infrastructure",
+ "contracts",
+ "cqrs",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "serde_json",
+ "test-support",
+ "time",
+ "tokio",
+ "unit-of-work",
+ "uuid",
+]
+
+[[package]]
+name = "billing-module"
+version = "0.0.0"
+dependencies = [
+ "authz",
+ "billing-application",
+ "billing-domain",
+ "billing-infrastructure",
+ "billing-interface",
+ "cqrs",
+ "database",
+ "kernel",
+ "organization-module",
+ "platform-infra",
+ "pretty_assertions",
+ "role-module",
+ "unit-of-work",
+]
 
 [[package]]
 name = "bitflags"
@@ -2575,6 +2687,7 @@ dependencies = [
  "app",
  "async-trait",
  "axum",
+ "billing-module",
  "contracts",
  "cqrs",
  "database",

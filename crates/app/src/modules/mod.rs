@@ -2,6 +2,7 @@
 //! for any module it reaches) and what it contributes to the buses and the router.
 
 mod auth;
+mod billing;
 mod organization;
 mod role;
 mod todos;
@@ -26,6 +27,7 @@ pub(crate) const APPLICATION_MODULES: &[ModuleEntry] = &[
     user::ENTRY,
     auth::ENTRY,
     organization::ENTRY,
+    billing::ENTRY,
     wallet::ENTRY,
     todos::ENTRY,
 ];

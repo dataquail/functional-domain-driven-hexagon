@@ -6,6 +6,7 @@ use std::sync::Arc;
 use app::{
     Application, ApplicationAdapters, ApplicationEnvironment, Authentication, build_application,
 };
+use billing_module::platform::BillingGatewayFake;
 use cqrs::{CommandBus, QueryBus};
 use database::Database;
 use kernel::ports::MailMessage;
@@ -111,6 +112,7 @@ impl ServerSuite {
             authentication,
             ApplicationAdapters {
                 issuer_transport: Arc::new(UnreachableIssuer),
+                billing_gateway: Arc::new(BillingGatewayFake::new()),
             },
         );
         let mailer = Arc::new(MailerFake::new());

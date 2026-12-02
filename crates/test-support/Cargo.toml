@@ -13,6 +13,7 @@ workspace = true
 app = { path = "../app" }
 async-trait.workspace = true
 axum.workspace = true
+billing-module = { path = "../modules/billing/module" }
 contracts = { path = "../contracts" }
 cqrs = { path = "../libs/cqrs", features = ["testing"] }
 database = { path = "../database" }
