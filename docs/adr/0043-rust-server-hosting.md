@@ -1,6 +1,6 @@
 # ADR-0043: Hosting the Rust server
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Amends: ADR-0035 (the server Worker's entry becomes a workers-rs build), ADR-0041 (Phase 5).
 
