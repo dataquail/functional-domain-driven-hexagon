@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 app = { path = "../app" }
+async-trait.workspace = true
 axum.workspace = true
 contracts = { path = "../contracts" }
 cqrs = { path = "../libs/cqrs", features = ["testing"] }

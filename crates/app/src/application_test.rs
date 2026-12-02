@@ -3,14 +3,22 @@ use std::sync::Arc;
 
 use database::{Config, Database};
 use pretty_assertions::assert_eq;
-use test_support::fakes::FakeAuthenticator;
+use test_support::fakes::{FakeAuthenticator, UnreachableIssuer};
 
-use crate::{Application, ApplicationEnvironment, build_application};
+use crate::{
+    Application, ApplicationAdapters, ApplicationEnvironment, Authentication, build_application,
+};
 
 fn application() -> Application {
     let database = Database::connect(&Config::new("postgres://localhost:1/unused_test")).unwrap();
-    let environment =
-        ApplicationEnvironment::new(database, Arc::new(FakeAuthenticator::super_admin()));
+    let environment = ApplicationEnvironment::new(
+        database,
+        platform_infra::config::Config::for_tests(),
+        Authentication::Fixed(Arc::new(FakeAuthenticator::super_admin())),
+        ApplicationAdapters {
+            issuer_transport: Arc::new(UnreachableIssuer),
+        },
+    );
     build_application(environment).unwrap()
 }
 
@@ -19,10 +27,19 @@ async fn the_command_bus_routes_every_modules_commands() {
     assert_eq!(
         application().command_bus.tags(),
         BTreeSet::from([
+            "ApproveDeviceGrantCommand",
             "CreateUserCommand",
             "DeleteUserCommand",
             "GrantRoleCommand",
+            "MintApiTokenCommand",
+            "PollDeviceGrantCommand",
+            "RevokeApiTokenCommand",
             "RevokeRoleCommand",
+            "RevokeSessionCommand",
+            "SignInCommand",
+            "StartDeviceGrantCommand",
+            "TouchApiTokenCommand",
+            "TouchSessionCommand",
         ])
     );
 }
@@ -32,9 +49,13 @@ async fn the_query_bus_routes_no_policy_query() {
     assert_eq!(
         application().query_bus.tags(),
         BTreeSet::from([
+            "FindApiTokenByHashQuery",
+            "FindCurrentUserQuery",
+            "FindSessionQuery",
             "FindUserIdByEmailQuery",
             "FindUsersByIdsQuery",
-            "FindUsersQuery"
+            "FindUsersQuery",
+            "ListMyApiTokensQuery",
         ])
     );
 }

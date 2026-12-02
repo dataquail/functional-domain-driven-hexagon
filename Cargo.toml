@@ -71,6 +71,7 @@ subtle = "=2.6.1"
 base64 = "=0.23.1"
 rand = "=0.10.4"
 openidconnect = { version = "=4.1.0", default-features = false }
+http = "=1.6.0"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "json"] }
 
 # xtask

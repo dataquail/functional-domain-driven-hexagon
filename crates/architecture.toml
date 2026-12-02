@@ -31,9 +31,11 @@ domain-safe vocabulary crates cqrs-core and unit-of-work-core (the Event trait, 
 PersistenceUnavailable) and a handful of pure external crates (serde, thiserror, uuid, time, \
 async-trait for port traits) — never database, cqrs, unit-of-work, tokio, axum or a driver. If a \
 port needs a type from a library, the port is asking for an adapter's concern: move it behind the \
-port, into infrastructure."""
+port, into infrastructure. sha2 is admitted as a pure, I/O-free hash: a domain service that \
+defines how a credential is stored (auth's CredentialHash) needs a digest, and hand-rolled crypto \
+is worse than a vetted crate."""
 workspace = ["kernel", "cqrs-core", "unit-of-work-core"]
-external = ["serde", "thiserror", "uuid", "time", "async-trait"]
+external = ["serde", "thiserror", "uuid", "time", "async-trait", "sha2"]
 dev_external = ["pretty_assertions", "serde_json"]
 probe = { path = "crates/modules/todos/domain", dependency = "cqrs" }
 
@@ -46,9 +48,10 @@ A module's application crate (commands, queries, event handlers, sagas, policies
 domain, the kernel, the three libraries (cqrs, unit-of-work, authz) and database (for queries \
 only — the [[uses]] rules hold that inside the crate). It never names another module, an adapter \
 crate, axum or a driver: a cross-module answer comes through a domain/ports/acl port whose \
-adapter lives in infrastructure."""
+adapter lives in infrastructure. base64 is admitted as a pure, I/O-free encoding: a use case that \
+mints a secret (an API token, a device code) encodes the random bytes it was handed."""
 workspace = ["{module}-domain", "kernel", "cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core", "authz", "database"]
-external = ["serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing", "futures"]
+external = ["serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing", "futures", "base64"]
 dev_workspace = ["{module}-infrastructure", "test-support"]
 dev_external = ["pretty_assertions", "tokio"]
 probe = { path = "crates/modules/todos/application", dependency = "tokio-postgres" }
@@ -65,11 +68,12 @@ persistence helpers a repository is written on — criteria_to_where (specificat
 database-error translation; its *_live adapters and composition pieces stay banned \
 (lives-only-at-composition-roots), since a shared Live is wired at a composition root. It never \
 names the interface crate — both are adapters, on opposite sides of the hexagon. Adding an SDK is \
-an edit to this list, in the open."""
+an edit to this list, in the open. http is admitted directly: the IssuerTransport port an OIDC \
+client is written over speaks http's Request and Response."""
 workspace = ["{module}-domain", "{module}-application", "{module}-imports", "kernel", "database", "platform-infra", "cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core"]
 external = [
   "serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing", "futures",
-  "reqwest", "openidconnect", "hmac", "sha2", "subtle", "base64", "rand", "url",
+  "reqwest", "openidconnect", "hmac", "sha2", "subtle", "base64", "rand", "url", "http",
 ]
 dev_workspace = ["test-support"]
 dev_external = ["pretty_assertions", "tokio"]
@@ -83,14 +87,15 @@ message = """
 A module's interface crate translates the wire into use cases: its own application and domain \
 (ids and errors), its own -imports crate (event adapters only), its infrastructure (clients its \
 endpoints consume), contracts, platform-infra (HTTP helpers, CurrentUser), the libraries, and \
-axum. It reaches no other module and no database: dispatch a command or query."""
+axum. It reaches no other module and no database: dispatch a command or query. base64 is admitted \
+as a pure, I/O-free encoding for the wire values an endpoint signs or reads (a cookie payload)."""
 workspace = [
   "{module}-application", "{module}-domain", "{module}-infrastructure", "{module}-imports",
   "contracts", "platform-infra", "kernel", "cqrs", "cqrs-core", "authz", "unit-of-work", "unit-of-work-core",
 ]
 external = [
   "axum", "tower", "serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing",
-  "futures", "cookie",
+  "futures", "cookie", "base64",
 ]
 dev_workspace = ["test-support"]
 dev_external = ["pretty_assertions", "tokio", "tower"]
@@ -1124,11 +1129,17 @@ probe = { path = "crates/modules/todos/interface/src/http/create_todo/endpoint.r
 id = "endpoints-reach-use-cases"
 from = ["crates/modules/{module}/interface/src/http/**", "crates/modules/{module}/interface/src/cli/**"]
 deny = ["{module}_domain::**", "{module}_infrastructure::**", "database::**"]
-allow = ["{module}_domain::*::id::**", "{module}_domain::*::errors::**", "{module}_infrastructure::clients::**"]
+allow = [
+  "{module}_domain::*::id::**", "{module}_domain::*::errors::**", "{module}_domain::ports::clients::**",
+  "{module}_infrastructure::clients::*::client::**",
+]
 message = """
 An endpoint translates the wire into a use case: it dispatches its module's commands and queries \
 and maps their domain errors to contract errors. It names domain ids and errors only — never a \
-root, a repository or `database` — and from infrastructure only a client its endpoints consume."""
+root, a repository or `database`. It may reach a client port (domain::ports::clients) only when \
+the module provides that client as an http dep (TS httpDeps): the endpoint calls the port, the \
+module wires the adapter, so no endpoint names a client_live or client_fake. From infrastructure \
+it names only a self-contained clients/<x>/client.rs that has no port."""
 probe = { path = "crates/modules/todos/interface/src/http/create_todo/endpoint.rs", source = "use todos_domain::ports::repositories::todo_repository::TodoRepository;\n" }
 
 [[uses]]

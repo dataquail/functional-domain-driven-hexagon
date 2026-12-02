@@ -192,6 +192,38 @@ pub fn table() -> Vec<Case> {
             expect: vec![Refuses("login-logout-endpoint-unit-token")],
         },
         Case {
+            name: "an endpoint names a client port its module provides as an http dep",
+            mutations: vec![write(
+                "crates/modules/todos/interface/src/http/create_todo/endpoint.rs",
+                "use todos_domain::ports::clients::mailer_client::MailerClient;\n",
+            )],
+            expect: vec![Allows("endpoints-reach-use-cases")],
+        },
+        Case {
+            name: "an endpoint names a repository port",
+            mutations: vec![write(
+                "crates/modules/todos/interface/src/http/create_todo/endpoint.rs",
+                "use todos_domain::ports::repositories::todo_repository::TodoRepository;\n",
+            )],
+            expect: vec![Refuses("endpoints-reach-use-cases")],
+        },
+        Case {
+            name: "an endpoint names an infrastructure client_live",
+            mutations: vec![write(
+                "crates/modules/todos/interface/src/http/create_todo/endpoint.rs",
+                "use todos_infrastructure::clients::mailer::client_live::MailerClientLive;\n",
+            )],
+            expect: vec![Refuses("endpoints-reach-use-cases")],
+        },
+        Case {
+            name: "an endpoint names a self-contained infrastructure client",
+            mutations: vec![write(
+                "crates/modules/todos/interface/src/http/create_todo/endpoint.rs",
+                "use todos_infrastructure::clients::stripe::client::StripeClient;\n",
+            )],
+            expect: vec![Allows("endpoints-reach-use-cases")],
+        },
+        Case {
             name: "a subdomain names another subdomain",
             mutations: vec![write(
                 "crates/modules/todos/domain/src/todo/root_ops.rs",

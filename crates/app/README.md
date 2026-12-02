@@ -5,17 +5,19 @@ buses over their tables, the policy registry and the router. Platforms (`platfor
 Worker) and `test-support` call `build_application` with an `ApplicationEnvironment`.
 
 ```rust
-let environment = ApplicationEnvironment::new(database, authenticator); // SystemClock, SystemCrypto, in-process queue
-let Application { router, command_bus, query_bus, runtime } = build_application(environment)?;
+let environment = ApplicationEnvironment::new(database, config, Authentication::Live, adapters); // SystemClock, SystemCrypto, in-process queue
+let Application { router, command_bus, query_bus, runtime, execution_context } = build_application(environment)?;
 ```
 
 | Field of `ApplicationEnvironment` | What a root picks                                                |
 | --------------------------------- | ---------------------------------------------------------------- |
 | `database`                        | the pool (direct, or behind Hyperdrive)                          |
-| `authenticator`                   | cookie/bearer in production, `FakeAuthenticator` in tests        |
+| `config`                          | `Config::from_env()`, or `Config::for_tests()`                   |
+| `authentication`                  | `Live` (cookie/bearer over the auth module), or `Fixed(fake)`    |
 | `clock`, `crypto`                 | `SystemClock` / `SystemCrypto`, or `FixedClock` / `CryptoFake`   |
 | `queue`                           | `EventQueue::InProcess`, or a platform queue (Cloudflare Queues) |
-| `adapters`                        | third-party seams (`BillingGateway` joins here); empty today     |
+| `execution_context`               | where background work (the sliding-TTL touches) runs; `drain`    |
+| `adapters`                        | third-party seams: the issuer transport (`BillingGateway` joins) |
 
 ## Order of assembly
 
@@ -30,7 +32,12 @@ let Application { router, command_bus, query_bus, runtime } = build_application(
    neither merged nor declared: its consumers' ACL adapters resolve the module's dispatcher
    directly.
 4. The `PolicyRegistry` folds the modules' contributions (none yet) and the router mounts every
-   module's routes under `api_router` (unknown route or method → empty 404).
+   module's routes under `api_router` (unknown route or method → empty 404). A module whose
+   routes close over what it built (auth's http deps) gives `ModuleParts.http`, a boxed mount,
+   instead of the `routes` fn pointer.
+5. With `Authentication::Live`, the authenticator is built over the buses
+   (`src/authentication.rs`): a bearer token is hashed and looked up, a cookie is verified and its
+   session looked up, and each schedules its touch on the execution context.
 
 ## Memoization
 

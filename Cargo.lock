@@ -21,6 +21,8 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 name = "app"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "auth-module",
  "authz",
  "axum",
  "cqrs",
@@ -51,6 +53,114 @@ name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
+
+[[package]]
+name = "auth-application"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "auth-domain",
+ "auth-infrastructure",
+ "base64 0.23.1",
+ "cqrs",
+ "database",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "test-support",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "unit-of-work",
+ "uuid",
+]
+
+[[package]]
+name = "auth-domain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kernel",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "auth-imports"
+version = "0.0.0"
+dependencies = [
+ "role-exports",
+ "user-exports",
+]
+
+[[package]]
+name = "auth-infrastructure"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "auth-domain",
+ "auth-imports",
+ "base64 0.23.1",
+ "cqrs",
+ "database",
+ "http",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "sha2",
+ "test-support",
+ "time",
+ "tokio",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "auth-interface"
+version = "0.0.0"
+dependencies = [
+ "auth-application",
+ "auth-domain",
+ "axum",
+ "base64 0.23.1",
+ "contracts",
+ "cqrs",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "test-support",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "auth-module"
+version = "0.0.0"
+dependencies = [
+ "auth-application",
+ "auth-domain",
+ "auth-infrastructure",
+ "auth-interface",
+ "cqrs",
+ "database",
+ "kernel",
+ "platform-infra",
+ "pretty_assertions",
+ "role-module",
+ "unit-of-work",
+ "user-module",
+]
 
 [[package]]
 name = "authz"
@@ -2248,6 +2358,7 @@ name = "test-support"
 version = "0.0.0"
 dependencies = [
  "app",
+ "async-trait",
  "axum",
  "contracts",
  "cqrs",

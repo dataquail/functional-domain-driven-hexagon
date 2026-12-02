@@ -213,6 +213,40 @@ impl Config {
     }
 }
 
+#[cfg(any(test, feature = "testing"))]
+impl Config {
+    /// Every default, a fixed issuer that no test reaches, and fixed secrets.
+    pub fn for_tests() -> Self {
+        Self {
+            app_url: "http://localhost:3000".to_owned(),
+            database_url: Redacted::default(),
+            otlp_url: None,
+            identity_issuer: "http://identity.test".to_owned(),
+            identity_client_id: "test-client".to_owned(),
+            identity_client_secret: Redacted::new("test-client-secret"),
+            identity_redirect_uri: "http://localhost:3000/api/auth/callback".to_owned(),
+            identity_post_logout_redirect_uri: "http://localhost:3000/".to_owned(),
+            session_cookie_name: "session".to_owned(),
+            session_cookie_secret: Redacted::new("test-session-cookie-secret-of-32-bytes"),
+            session_ttl_seconds: 3600,
+            session_absolute_ttl_seconds: 43200,
+            session_touch_threshold_seconds: 60,
+            api_token_default_ttl_days: 90,
+            api_token_touch_threshold_seconds: 60,
+            device_code_ttl_seconds: 600,
+            device_poll_interval_seconds: 5,
+            mailer: MailerKind::Log,
+            mail_from_address: "noreply@localhost".to_owned(),
+            mail_from_name: "Effect Monorepo".to_owned(),
+            mail_daily_cap: 200,
+            mailpit_url: "http://localhost:8025".to_owned(),
+            stripe_secret_key: Redacted::default(),
+            stripe_webhook_secret: Redacted::default(),
+            stripe_price_id_default: String::new(),
+        }
+    }
+}
+
 impl Default for Redacted {
     fn default() -> Self {
         Self::new("")
