@@ -6,8 +6,7 @@ const BEARER: &str = "bearer";
 /// The token of `Authorization: Bearer <token>` (scheme case-insensitive), if there is one.
 pub fn read_bearer(headers: &HeaderMap) -> Option<String> {
     let header = headers.get(AUTHORIZATION)?.to_str().ok()?.trim();
-    let scheme = header.get(..BEARER.len())?;
-    let rest = &header[BEARER.len()..];
+    let (scheme, rest) = header.split_at_checked(BEARER.len())?;
     if !scheme.eq_ignore_ascii_case(BEARER) || !rest.starts_with(char::is_whitespace) {
         return None;
     }

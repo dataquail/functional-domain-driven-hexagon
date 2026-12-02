@@ -12,7 +12,6 @@ todos-imports = { path = "../imports" }
 kernel = { path = "../../../../crates/kernel" }
 database = { path = "../../../../crates/database" }
 cqrs = { path = "../../../../crates/libs/cqrs" }
-reqwest = { path = "../../../../vendor/reqwest" }
 
 [lints]
 workspace = true

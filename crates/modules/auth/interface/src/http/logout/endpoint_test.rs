@@ -9,7 +9,7 @@ use super::endpoint::logout_endpoint;
 const SECRET: &str = "secret-of-at-least-32-bytes-padding-padding";
 
 fn flip_last_char(value: &str) -> String {
-    let body = &value[..value.len() - 1];
+    let body = value.get(..value.len() - 1).unwrap();
     if value.ends_with('A') {
         format!("{body}B")
     } else {
@@ -56,7 +56,7 @@ fn rejects_a_value_whose_signature_has_been_tampered_with() {
 fn rejects_a_value_whose_body_has_been_tampered_with_signature_no_longer_matches() {
     let codec = CookieCodec::for_secret(SECRET);
     let signed = codec.sign("session-id-payload");
-    let signature = &signed[signed.rfind('.').unwrap()..];
+    let signature = signed.get(signed.rfind('.').unwrap()..).unwrap();
     assert_eq!(codec.verify(&format!("different-payload{signature}")), None);
 }
 

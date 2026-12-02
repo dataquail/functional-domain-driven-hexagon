@@ -68,12 +68,13 @@ persistence helpers a repository is written on — criteria_to_where (specificat
 database-error translation; its *_live adapters and composition pieces stay banned \
 (lives-only-at-composition-roots), since a shared Live is wired at a composition root. It never \
 names the interface crate — both are adapters, on opposite sides of the hexagon. Adding an SDK is \
-an edit to this list, in the open. http is admitted directly: the IssuerTransport port an OIDC \
-client is written over speaks http's Request and Response."""
+an edit to this list, in the open. Outbound HTTP goes through platform-infra's HttpClient port \
+(reqwest natively, fetch in the Worker), which speaks http's Request and Response, so http is \
+admitted and an HTTP client is not."""
 workspace = ["{module}-domain", "{module}-application", "{module}-imports", "kernel", "database", "platform-infra", "cqrs", "cqrs-core", "unit-of-work", "unit-of-work-core"]
 external = [
   "serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing", "futures",
-  "reqwest", "openidconnect", "hmac", "sha2", "subtle", "base64", "rand", "url", "http",
+  "openidconnect", "hmac", "sha2", "subtle", "base64", "rand", "url", "http",
 ]
 dev_workspace = ["test-support"]
 dev_external = ["pretty_assertions", "tokio"]
@@ -296,30 +297,18 @@ dev_external = ["pretty_assertions", "tokio"]
 probe = { path = "crates/app", dependency = "todos-application" }
 
 [[crate]]
-id = "platform-native"
-path = "crates/platform-native"
-package = "platform-native"
-message = """
-platform-native is the process entrypoint: tokio + axum serving app, the queue consumer and the \
-crons. It names app, platform-infra, jobs and database — never a module directly."""
-workspace = ["app", "platform-infra", "jobs", "database", "kernel"]
-external = ["tokio", "axum", "tower", "tower-http", "tracing", "tracing-subscriber", "futures", "serde_json", "thiserror"]
-dev_external = ["pretty_assertions", "tokio"]
-probe = { path = "crates/platform-native", dependency = "todos-module" }
-
-[[crate]]
 id = "platform-worker"
 path = "crates/platform-worker"
 package = "platform-worker"
 message = """
-platform-worker is the Cloudflare Worker entrypoint (ADR-0043, proposed): workers-rs serving app's \
-router, the queue consumer and the crons, one application per invocation. Beside platform-native's \
-names it takes cqrs (the envelope a queue carries) and the driver, since it opens the connections \
-the database crate pools inside a Worker — never a module directly."""
-workspace = ["app", "platform-infra", "database", "cqrs"]
+platform-worker is the production entrypoint, a Cloudflare Worker (ADR-0043): workers-rs serving \
+app's router, the queue consumer and the crons, one application per invocation. It names app, \
+platform-infra, jobs, database, cqrs (the envelope a queue carries) and the driver, since it opens \
+the connections the database crate pools inside a Worker — never a module directly."""
+workspace = ["app", "platform-infra", "jobs", "database", "cqrs"]
 external = [
   "worker", "tokio-postgres", "axum", "http", "http-body-util", "tower-service", "async-trait", "futures",
-  "serde_json", "tracing", "tracing-subscriber", "getrandom_04", "getrandom", "time", "uuid",
+  "serde_json", "tracing", "tracing-subscriber", "getrandom_04", "getrandom", "time", "uuid", "url",
 ]
 probe = { path = "crates/platform-worker", dependency = "todos-module" }
 
@@ -342,9 +331,9 @@ path = "crates/jobs"
 package = "jobs"
 message = """
 jobs (= @org/jobs) are cron Effects over the database: they name database and the kernel, and \
-run under platform-native's scheduler — never a module."""
-workspace = ["database", "kernel", "platform-infra"]
-external = ["tokio", "tracing", "time", "thiserror", "async-trait"]
+run under the Worker's scheduled handler — never a module."""
+workspace = ["database"]
+external = ["tracing"]
 dev_external = ["pretty_assertions", "tokio"]
 probe = { path = "crates/jobs", dependency = "axum" }
 
@@ -1051,6 +1040,23 @@ rule cannot be `#[allow]`ed away like clippy's.)"""
 probe = { path = "crates/modules/todos/domain/src/todo/root_ops.rs", source = "pub fn create(x: Option<u8>) -> u8 { x.unwrap() }\n" }
 
 [[members]]
+id = "module-code-no-panics"
+check = "banned-calls"
+paths = [
+  "crates/modules/{module}/application/src/**",
+  "crates/modules/{module}/infrastructure/src/**",
+  "crates/modules/{module}/interface/src/**",
+]
+methods = ["unwrap", "expect", "unwrap_err", "expect_err", "unwrap_unchecked"]
+macros = ["panic", "unreachable", "todo", "unimplemented", "assert", "assert_eq", "assert_ne", "dbg"]
+message = """
+A module's use cases and adapters return their failures; they never panic. In the Worker a panic \
+aborts the instance and every request in flight on it (ADR-0043), and cqrs' catch_unwind cannot \
+turn it into the dispatch's defect there. A failure is a typed error, or a Defect the bus carries. \
+(Tests may unwrap; this rule cannot be `#[allow]`ed away like clippy's.)"""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "pub fn find(x: Option<u8>) -> u8 { x.expect(\"present\") }\n" }
+
+[[members]]
 id = "domain-is-synchronous"
 check = "no-async"
 paths = ["crates/modules/{module}/domain/src/**"]
@@ -1228,7 +1234,7 @@ deny = [
 ]
 message = """
 Building a bus takes the WHOLE routing table, so only a composition root (app, test-support, \
-platform-native) may (ADR-0006). A module publishes its own surface with the cqrs dispatcher and \
+platform-worker) may (ADR-0006). A module publishes its own surface with the cqrs dispatcher and \
 depends on the bus trait; a second event bus or unit of work is subscribers nobody notifies."""
 probe = { path = "crates/modules/todos/module/src/module.rs", source = "use cqrs::make_command_bus;\n" }
 

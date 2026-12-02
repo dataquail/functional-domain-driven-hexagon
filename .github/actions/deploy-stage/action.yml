@@ -23,6 +23,9 @@ runs:
       working-directory: packages/infra
       run: pnpm exec alchemy provider check-env
 
+    - name: Build the server Worker
+      uses: ./.github/actions/build-server
+
     - name: Deploy
       shell: bash
       working-directory: packages/infra

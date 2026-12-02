@@ -1,8 +1,8 @@
 # `app`
 
 The composition root (= `application-modules.ts` + `cqrs-runtime.ts`): every module, once, the
-buses over their tables, the policy registry and the router. Platforms (`platform-native`, the
-Worker) and `test-support` call `build_application` with an `ApplicationEnvironment`.
+buses over their tables, the policy registry and the router. The Worker (`platform-worker`) and
+`test-support` call `build_application` with an `ApplicationEnvironment`.
 
 ```rust
 let environment = ApplicationEnvironment::new(database, config, Authentication::Live, adapters); // LogMailer, SystemClock, SystemCrypto, in-process queue

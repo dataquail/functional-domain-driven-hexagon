@@ -60,7 +60,7 @@ crates/
     exports/                     # crate <module>-exports: the peer surface (only if a peer consumes it)
     module/                      # crate <module>-module: wiring (= <feature>.module.ts), command/query handler registration, platform surface, event span attributes
   app/                           # crate app: composition of all modules (= application-modules.ts + cqrs-runtime.ts)
-  platform-native/               # bin: tokio + axum server (= platform/worker/main.ts for a process): fetch, queue consumer, cron (outbox sweep, session purge)
+  platform-worker/               # cdylib, the production server: a Cloudflare Worker via workers-rs (= platform/worker/main.ts, ADR-0043): fetch, queue consumer, crons (outbox sweep, session purge)
   test-support/                  # = server test-utils: test database, describe_server/describe_integration equivalents, fakes shared across modules
   jobs/                          # = @org/jobs: purge_expired_sessions
 xtask/                           # cargo xtask arch | arch-probes | ... (architecture checks the crate graph cannot express)
@@ -75,8 +75,8 @@ xtask/                           # cargo xtask arch | arch-probes | ... (archite
 - `<m>-exports` → own application and domain (to name the published messages/events/errors). Depended on only by other modules' `-imports` crates.
 - `<m>-imports` → other modules' `-exports`. Depended on only by its own module's `infrastructure` and `interface`.
 - `<m>-module` → own crates + other modules' `-module` crates (it provides them, ADR-0032). Depended on by `app`, other `-module` crates, `test-support`.
-- `app` → every `-module`, `platform-infra`, `cqrs`, `unit-of-work`. `platform-native` → `app`, `platform-infra`, `jobs`. These are the composition roots (with `test-support`); bus factories are callable only there.
-- `tokio-postgres`/`deadpool-postgres` only in `database`. `axum` only in `<m>-interface`, `platform-infra`, `app`, `platform-native`, `test-support`. `reqwest` only in infrastructure clients and `platform-infra`.
+- `app` → every `-module`, `platform-infra`, `cqrs`, `unit-of-work`. `platform-worker` → `app`, `platform-infra`, `jobs`, `database`, `cqrs`. These are the composition roots (with `test-support`); bus factories are callable only there.
+- `tokio-postgres`/`deadpool-postgres` only in `database`. `axum` only in `<m>-interface`, `platform-infra`, `app`, `platform-worker`, `test-support`. `reqwest` only in `platform-infra`, behind its `HttpClient` port (fetch in the Worker); an infrastructure client is written over the port.
 
 ## Translating the stereotypes
 
@@ -117,7 +117,9 @@ the harness panics — hard-fails — when `DATABASE_URL_TEST` is unset or unrea
   methods beyond derives/constructors of value objects). Ops are pure free functions in
   `root_ops.rs` taking the root by reference plus inputs (time and randomness passed in, never read)
   and returning `Result<Outcome, DomainError>` where `Outcome { root, events }`. No I/O, no async,
-  no `unwrap`/`panic` in domain code.
+  no `unwrap`/`panic` in domain code. In the Worker a panic aborts the instance (ADR-0043), so the
+  workspace denies `unwrap`/`expect`/`panic`/`unreachable`/indexing/string slicing, and the xtask's
+  unsuppressible `*-no-panics` rules hold domain, application, infrastructure and interface code.
 - **Errors** (`Schema.TaggedError`): one struct per error with `thiserror::Error`, carrying the same
   `_tag` name (`const TAG: &str`), grouped per op into enums. Contract errors live in `contracts`
   and serialize to the exact TS wire body. Endpoints map domain → contract errors explicitly (the
@@ -146,8 +148,9 @@ the harness panics — hard-fails — when `DATABASE_URL_TEST` is unset or unrea
   `platform.event_deliveries`), `stream` (post-commit, in-memory). Dispatch outside a unit of work
   is a defect (`EventDispatchedOutsideUnitOfWork`).
 - **Spans.** `tracing` spans at bus/endpoint boundaries plus one per handler named exactly as the TS
-  `Effect.fn` label (`createTodoHandler`, `TodosLive.create`). OTLP export via
-  `tracing-opentelemetry` only when `OTLP_URL` is set; service name `effect-monorepo-server` kept.
+  `Effect.fn` label (`createTodoHandler`, `TodosLive.create`). OTLP export only when `OTLP_URL` is set
+  (in the Worker, OTLP/JSON over `fetch`, flushed under `waitUntil` per invocation); service name
+  `effect-monorepo-server` kept.
 - **SQL.** `tokio-postgres` (+ `deadpool-postgres` natively). Statements are explicit SQL strings
   with parameters, decoded explicitly into row structs (`Database::rows::<TodoRow>`…); a row that
   does not decode is a defect. Schema-qualified tables (`"user".users`), no cross-schema SQL in a
@@ -162,8 +165,9 @@ the harness panics — hard-fails — when `DATABASE_URL_TEST` is unset or unrea
 `serde`/`serde_json`, `thiserror`, `uuid` (v4/v7 as TS uses), `time` (RFC 3339 as `Schema.DateTimeUtc`
 encodes), `async-trait`, `tracing` + `tracing-subscriber` + `tracing-opentelemetry` + `opentelemetry-otlp`
 (http-json), `hmac` + `sha2` + `subtle` + `base64` + `rand` (cookie codec, token hashing, PKCE),
-`openidconnect` (OIDC RP, PKCE), `reqwest` with rustls (Stripe REST hand-rolled — four calls — plus
-Stripe-Signature HMAC verification with 300 s tolerance; mailpit HTTP API), `cookie`.
+`openidconnect` (OIDC RP, PKCE), an `HttpClient` port (reqwest with rustls natively, `worker::Fetch`
+in the Worker) for Stripe REST (hand-rolled — four calls — plus Stripe-Signature HMAC verification
+with 300 s tolerance), the mailpit HTTP API and the identity issuer, `cookie`, `worker` (workers-rs).
 No `openssl`. Pin exact versions in `[workspace.dependencies]`.
 
 ## Architecture enforcement (translating goodbones)
@@ -195,5 +199,5 @@ at cutover via a `check:rust` script.
 1. In parallel: (a) `cqrs`, `unit-of-work`, `authz` libs; (b) `database` (+ migrations as SQL, migrator) and `contracts`; (c) architecture enforcement tooling against fixtures.
 2. `kernel`, `platform-infra`, `test-support`, `app` skeleton, and the `role` + `user` modules as the reference implementation of every convention.
 3. Modules: `organization` and `auth` in parallel; then `todos`, `billing`, `wallet` in parallel.
-4. `platform-native` + `jobs`, dev/acceptance integration (web reaches the Rust server), the architecture rules completed over the real tree, cutover (delete `packages/server`, `packages/jobs`, server half of `packages/database`; update CLAUDE.md, `.claude/rules/`, ADRs).
+4. `platform-worker` + `jobs` (Phase 4a, done: `platform-native` deleted, the stack's server Worker is the Rust build), dev/acceptance integration (web reaches the Rust server), the architecture rules completed over the real tree, cutover (delete `packages/server`, `packages/jobs`, server half of `packages/database`; update CLAUDE.md, `.claude/rules/`, ADRs).
 5. Deployment on Cloudflare Workers (`workers-rs`), or a recorded decision for an alternative.

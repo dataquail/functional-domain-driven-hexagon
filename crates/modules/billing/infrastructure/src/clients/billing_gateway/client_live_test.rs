@@ -13,6 +13,7 @@ use billing_domain::webhook_event::stripe_webhook_value_object::{
 use hmac::{Hmac, KeyInit, Mac};
 use kernel::ddd::OrganizationId;
 use kernel::testing::{CryptoFake, FixedClock};
+use platform_infra::runtime::ReqwestHttpClient;
 use pretty_assertions::assert_eq;
 use sha2::Sha256;
 use time::OffsetDateTime;
@@ -39,6 +40,7 @@ fn at(seconds: i64) -> OffsetDateTime {
 
 fn gateway(api_base: &str) -> BillingGatewayLive {
     BillingGatewayLive::new(
+        Arc::new(ReqwestHttpClient::new().unwrap()),
         StripeSettings::new("sk_test", WEBHOOK_SECRET, "price_test").with_api_base(api_base),
         Arc::new(FixedClock::at(at(SIGNED_AT + 10))),
         Arc::new(CryptoFake::new()),

@@ -18,7 +18,7 @@ thiserror), never a runtime, a bus or a database. **`application` pulls in `cqrs
 `async-trait`.**
 
 **Who may enable `application`:** `<m>-application`, `<m>-infrastructure`, `<m>-interface`,
-`platform-infra`, `app`, `platform-native` and `test-support`. A `<m>-domain` crate never
+`platform-infra`, `app` and `test-support`. A `<m>-domain` crate never
 does; it is what keeps the event bus out of a domain port's signature, exactly as
 `globals/application/ports/event-bus.ts` sits outside `ddd/`. `testing` belongs in
 `[dev-dependencies]` only.

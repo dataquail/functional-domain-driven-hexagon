@@ -20,7 +20,12 @@ impl CryptoFake {
 
 fn counter_bytes(size: usize, counter: u64) -> Vec<u8> {
     let le = counter.to_le_bytes();
-    (0..size).map(|index| le[index % COUNTER_BYTES]).collect()
+    le.iter()
+        .take(COUNTER_BYTES)
+        .copied()
+        .cycle()
+        .take(size)
+        .collect()
 }
 
 impl Crypto for CryptoFake {

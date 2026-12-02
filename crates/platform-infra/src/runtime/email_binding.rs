@@ -1,3 +1,5 @@
+use async_trait::async_trait;
+
 /// What the Cloudflare `send_email` binding takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmailBindingMessage {
@@ -9,13 +11,13 @@ pub struct EmailBindingMessage {
     pub html: String,
 }
 
-/// The `send_email` binding, present only inside a deployed Worker; this server never has it,
-/// which is why `MAILER=cloudflare` is refused at boot.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct EmailBinding;
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct EmailBindingRefused(pub String);
 
-impl EmailBinding {
-    pub fn is_available(&self) -> bool {
-        false
-    }
+/// The Worker's `send_email` binding. Only a Worker has one, so a host without it cannot select
+/// `MAILER=cloudflare`.
+#[async_trait]
+pub trait EmailBinding: Send + Sync + 'static {
+    async fn send(&self, message: EmailBindingMessage) -> Result<(), EmailBindingRefused>;
 }

@@ -1,0 +1,25 @@
+name: Build the server Worker
+description: >-
+  Compile crates/platform-worker to wasm with worker-build (ADR-0043), so the
+  stack's server Worker has its build/index.js and index_bg.wasm to upload.
+
+runs:
+  using: composite
+  steps:
+    - name: Cache cargo and the wasm build
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/bin/worker-build
+          ~/.cargo/registry
+          target
+        key: server-worker-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+    # rust-toolchain.toml pins the channel and the wasm32 target; rustup installs both.
+    - name: Install worker-build
+      shell: bash
+      run: command -v worker-build || cargo install worker-build --version 0.9.0 --locked
+
+    - name: Build
+      shell: bash
+      run: pnpm build:server

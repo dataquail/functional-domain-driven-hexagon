@@ -4,7 +4,7 @@ use axum::response::Redirect;
 use axum::routing::{get, post};
 use pretty_assertions::assert_eq;
 
-use crate::runtime::{IssuerTransport, ReqwestIssuerTransport};
+use crate::runtime::{HttpClient, ReqwestHttpClient};
 
 async fn issuer() -> String {
     let app = Router::new()
@@ -25,7 +25,7 @@ async fn returns_a_redirect_instead_of_following_it() {
     let request = Request::get(format!("{origin}/authorize"))
         .body(Vec::new())
         .unwrap();
-    let response = ReqwestIssuerTransport::new()
+    let response = ReqwestHttpClient::new()
         .unwrap()
         .fetch(request)
         .await
@@ -40,7 +40,7 @@ async fn carries_the_body_both_ways() {
     let request = Request::post(format!("{origin}/token"))
         .body(b"code=abc".to_vec())
         .unwrap();
-    let response = ReqwestIssuerTransport::new()
+    let response = ReqwestHttpClient::new()
         .unwrap()
         .fetch(request)
         .await

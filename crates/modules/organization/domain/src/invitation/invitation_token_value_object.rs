@@ -17,7 +17,9 @@ impl InvitationTokenValueObject {
             });
             for sextet in 0..=chunk.len() {
                 let index = (group >> (18 - 6 * sextet)) & 0x3f;
-                encoded.push(char::from(ALPHABET[index as usize]));
+                if let Some(&symbol) = ALPHABET.get(index as usize) {
+                    encoded.push(char::from(symbol));
+                }
             }
         }
         Self(encoded)

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use billing_module::platform::BillingGateway;
+use billing_module::platform::{BillingGateway, BillingGatewayLive, StripeSettings};
 use cqrs::{
     BusOptions, CommandBus, DuplicateSubscriptionName, EventSpanAttributes, QueryBus, WiringError,
 };
@@ -12,7 +12,7 @@ use platform_infra::config::Config;
 use platform_infra::cqrs_runtime::{CqrsRuntime, CqrsRuntimeOptions, EventQueue};
 use platform_infra::email::LogMailer;
 use platform_infra::http::{UnknownEndpoint, api_router};
-use platform_infra::runtime::{ExecutionContext, IssuerTransport, SystemClock, SystemCrypto};
+use platform_infra::runtime::{ExecutionContext, HttpClient, SystemClock, SystemCrypto};
 
 use crate::authentication::live_authenticator;
 use crate::modules::{APPLICATION_MODULES, ModuleParts, Modules};
@@ -21,9 +21,29 @@ use crate::state::AppState;
 /// The third-party seams a composition root picks.
 pub struct ApplicationAdapters {
     /// How the OIDC client reaches the identity issuer.
-    pub issuer_transport: Arc<dyn IssuerTransport>,
+    pub issuer_transport: Arc<dyn HttpClient>,
     /// How billing reaches Stripe: the live gateway in production, the fake under test.
     pub billing_gateway: Arc<dyn BillingGateway>,
+}
+
+impl ApplicationAdapters {
+    /// Production's adapters: the identity issuer over `issuer`, Stripe over `http`.
+    pub fn live(config: &Config, http: Arc<dyn HttpClient>, issuer: Arc<dyn HttpClient>) -> Self {
+        let stripe = StripeSettings::new(
+            config.stripe_secret_key.expose(),
+            config.stripe_webhook_secret.expose(),
+            config.stripe_price_id_default.clone(),
+        );
+        Self {
+            issuer_transport: issuer,
+            billing_gateway: Arc::new(BillingGatewayLive::new(
+                http,
+                stripe,
+                Arc::new(SystemClock),
+                Arc::new(SystemCrypto),
+            )),
+        }
+    }
 }
 
 /// How a request's caller is resolved.

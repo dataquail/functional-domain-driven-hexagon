@@ -52,7 +52,11 @@ describes.** `crates/platform-worker` becomes the production composition root be
   the `send_email` binding (Mailpit over `worker::Fetch` locally), `Config::from_lookup` over `env`.
   reqwest, the OTLP exporter and `tracing-subscriber`'s process setup are native-only.
 - **Tracing goes to the console** (Workers Logs / Observability), as the TS server does on deployed
-  stages.
+  stages; when `OTLP_URL` is set (`alchemy dev` → Jaeger) an invocation's spans are exported as
+  OTLP/JSON over `fetch` under `waitUntil`.
+- **Outbound HTTP is one port.** `platform-infra`'s `HttpClient` (reqwest natively, `worker::Fetch` or
+  a service binding in the Worker) carries Stripe, Mailpit and the identity issuer; an infrastructure
+  crate names the port, never an HTTP client.
 - **Infra declares the build output.** The server Worker's `main` is `crates/platform-worker/build/index.js`
   with `bundle: false`; Alchemy uploads `index_bg.wasm` beside it as a CompiledWasm module. No
   compatibility flag is needed. `worker-build --release` runs before `alchemy deploy`, `alchemy dev`
@@ -60,8 +64,7 @@ describes.** `crates/platform-worker` becomes the production composition root be
   web Worker, the identity Worker and the deploy pipeline (ADR-0039) do not change.
 - **Tests stay native.** The unit and integration suites run on tokio against docker Postgres through
   `test-support`; `pnpm test:workers` drives the wasm bundle under workerd, as it does the TS one.
-  `platform-native` is not a production host; it stays only if a process host earns its keep for
-  local debugging.
+  `platform-native` is deleted: no native production binary.
 
 ## Consequences
 
@@ -74,11 +77,14 @@ describes.** `crates/platform-worker` becomes the production composition root be
   build, so the wasm check belongs in CI.
 - **A panic aborts the instance.** wasm32 is `panic = "abort"`: `cqrs`'s `catch_unwind` does not turn a
   handler's panic into that dispatch's defect, and requests in flight on the instance fail while
-  workers-rs reinitializes it. The clippy `deny`s on `unwrap`/`expect`/`panic` are what keep panics to
-  bugs.
+  workers-rs reinitializes it. The workspace's clippy `deny`s (`unwrap`, `expect`, `panic`, `unreachable`,
+  `indexing_slicing`, `string_slice`) and the xtask's unsuppressible `domain-no-panics` /
+  `module-code-no-panics` rules are what keep panics to bugs; a panic hook logs it first.
 - `cqrs::deadline` (tokio timer), `cqrs::metrics` (`Instant::now`) and `SagaRunner` (`tokio::spawn`)
   compile but fail at runtime in a Worker. None is wired; each needs a timer or spawner seam before it
   is. Sagas were already unavailable on Workers (ADR-0035).
+- `#[event(scheduled)]` always resolves, so the Worker exports `scheduled` by hand in the shape the
+  macro expands to, rejecting when a job fails or the cron has none — as the TS handler does.
 - Locally, `alchemy dev` binds Hyperdrive as a plain object, so the Worker reads `connectionString` by
   reflection when the typed accessor refuses it.
 - CI installs the `wasm32-unknown-unknown` target and `worker-build`; a release build takes about a

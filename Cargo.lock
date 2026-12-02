@@ -332,10 +332,10 @@ dependencies = [
  "cqrs",
  "database",
  "hmac",
+ "http",
  "kernel",
  "platform-infra",
  "pretty_assertions",
- "reqwest",
  "serde",
  "serde_json",
  "sha2",
@@ -1303,6 +1303,12 @@ dependencies = [
 [[package]]
 name = "jobs"
 version = "0.0.0"
+dependencies = [
+ "database",
+ "pretty_assertions",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "jobserver"
@@ -1805,10 +1811,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "platform-native"
-version = "0.0.0"
-
-[[package]]
 name = "platform-worker"
 version = "0.0.0"
 dependencies = [
@@ -1821,6 +1823,7 @@ dependencies = [
  "getrandom 0.4.3",
  "http",
  "http-body-util",
+ "jobs",
  "platform-infra",
  "serde_json",
  "time",
@@ -1828,6 +1831,7 @@ dependencies = [
  "tower-service",
  "tracing",
  "tracing-subscriber",
+ "url",
  "uuid",
  "worker",
 ]

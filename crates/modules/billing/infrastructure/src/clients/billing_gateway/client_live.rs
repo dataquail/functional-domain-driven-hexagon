@@ -12,7 +12,9 @@ use billing_domain::webhook_event::stripe_webhook_value_object::{
     StripeWebhookEvent, SubscriptionEventType, UnknownEventType,
 };
 use hmac::{Hmac, KeyInit, Mac};
+use http::{Method, Request, StatusCode, header};
 use kernel::ports::{Clock, Crypto};
+use platform_infra::runtime::HttpClient;
 use serde_json::Value;
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
@@ -58,16 +60,21 @@ impl StripeSettings {
 /// `BillingGateway` over Stripe's REST API: form-encoded requests with the secret key as a
 /// bearer token, and webhook signatures verified locally.
 pub struct BillingGatewayLive {
-    http: reqwest::Client,
+    http: Arc<dyn HttpClient>,
     settings: StripeSettings,
     clock: Arc<dyn Clock>,
     crypto: Arc<dyn Crypto>,
 }
 
 impl BillingGatewayLive {
-    pub fn new(settings: StripeSettings, clock: Arc<dyn Clock>, crypto: Arc<dyn Crypto>) -> Self {
+    pub fn new(
+        http: Arc<dyn HttpClient>,
+        settings: StripeSettings,
+        clock: Arc<dyn Clock>,
+        crypto: Arc<dyn Crypto>,
+    ) -> Self {
         Self {
-            http: reqwest::Client::new(),
+            http,
             settings,
             clock,
             crypto,
@@ -76,31 +83,35 @@ impl BillingGatewayLive {
 
     async fn send(
         &self,
-        method: reqwest::Method,
+        method: Method,
         path: &str,
         form: &[(&str, &str)],
     ) -> Result<Value, String> {
-        let mut request = self
-            .http
-            .request(method.clone(), format!("{}{path}", self.settings.api_base))
-            .bearer_auth(&self.settings.secret_key)
-            .header(reqwest::header::ACCEPT, "application/json")
+        let mut request = Request::builder()
+            .method(method.clone())
+            .uri(format!("{}{path}", self.settings.api_base))
             .header(
-                reqwest::header::CONTENT_TYPE,
-                "application/x-www-form-urlencoded",
+                header::AUTHORIZATION,
+                format!("Bearer {}", self.settings.secret_key),
+            )
+            .header(header::ACCEPT, "application/json")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+        let mut body = Vec::new();
+        if method == Method::POST {
+            request = request.header(
+                "Idempotency-Key",
+                format!("stripe-retry-{}", self.crypto.random_uuid_v4()),
             );
-        if method == reqwest::Method::POST {
-            request = request
-                .header(
-                    "Idempotency-Key",
-                    format!("stripe-retry-{}", self.crypto.random_uuid_v4()),
-                )
-                .body(form_encode(form));
+            body = form_encode(form).into_bytes();
         }
-        let response = request.send().await.map_err(|error| error.to_string())?;
+        let request = request.body(body).map_err(|error| error.to_string())?;
+        let response = self
+            .http
+            .fetch(request)
+            .await
+            .map_err(|error| error.to_string())?;
         let status = response.status();
-        let body = response.text().await.map_err(|error| error.to_string())?;
-        let json: Value = serde_json::from_str(&body)
+        let json: Value = serde_json::from_slice(response.body())
             .map_err(|error| format!("unreadable response ({status}): {error}"))?;
         if status.is_success() {
             Ok(json)
@@ -110,7 +121,7 @@ impl BillingGatewayLive {
     }
 }
 
-fn stripe_error_message(status: reqwest::StatusCode, body: &Value) -> String {
+fn stripe_error_message(status: StatusCode, body: &Value) -> String {
     body.pointer("/error/message")
         .and_then(Value::as_str)
         .map_or_else(
@@ -290,7 +301,7 @@ impl BillingGateway for BillingGatewayLive {
             form.push(("email", email));
         }
         let customer = self
-            .send(reqwest::Method::POST, "/v1/customers", &form)
+            .send(Method::POST, "/v1/customers", &form)
             .await
             .and_then(|customer| {
                 customer
@@ -313,7 +324,7 @@ impl BillingGateway for BillingGatewayLive {
         input: CreateSubscriptionInput,
     ) -> Result<SubscriptionState, BillingGatewayUnavailable> {
         self.send(
-            reqwest::Method::POST,
+            Method::POST,
             "/v1/subscriptions",
             &[
                 ("customer", input.stripe_customer_id.as_str()),
@@ -337,7 +348,7 @@ impl BillingGateway for BillingGatewayLive {
             encode_component(&input.stripe_subscription_id)
         );
         let state = self
-            .send(reqwest::Method::DELETE, &path, &[])
+            .send(Method::DELETE, &path, &[])
             .await
             .and_then(|subscription| subscription_state(&subscription))
             .map_err(|cause| BillingGatewayUnavailable {

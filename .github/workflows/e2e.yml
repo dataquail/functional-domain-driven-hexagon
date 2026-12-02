@@ -72,6 +72,9 @@ jobs:
           pnpm --filter @org/database db:migrate:test
           pnpm db:migrate:identity
 
+      - name: Build the server Worker
+        uses: ./.github/actions/build-server
+
       - name: Run acceptance tests
         run: pnpm test:acceptance
         env:

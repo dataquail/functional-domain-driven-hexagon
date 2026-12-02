@@ -318,7 +318,7 @@ pub fn table() -> Vec<Case> {
         Case {
             name: "cargo-deny: reqwest in an infrastructure crate",
             mutations: vec![depend("crates/modules/todos/infrastructure", "reqwest")],
-            expect: vec![DenyAllows, Allows("module-infrastructure")],
+            expect: vec![DenyRefuses, Refuses("module-infrastructure")],
         },
         Case {
             name: "cargo-deny: openssl anywhere",
