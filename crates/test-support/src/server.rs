@@ -9,7 +9,11 @@ use app::{
 use cqrs::{CommandBus, QueryBus};
 use database::Database;
 use platform_infra::config::Config;
-use platform_infra::testing::{FakeAuthenticator, MEMBER_CALLER_ID, SUPER_ADMIN_CALLER_ID};
+use platform_infra::testing::{
+    FakeAuthenticator, FixedClock, MEMBER_CALLER_ID, SUPER_ADMIN_CALLER_ID,
+};
+
+use time::{Duration, OffsetDateTime};
 
 use crate::client::ApiClient;
 use crate::fakes::UnreachableIssuer;
@@ -30,6 +34,7 @@ pub struct ServerSuite {
     caller: TestCaller,
     seed_callers: bool,
     live_authentication: bool,
+    fixed_clock: bool,
 }
 
 impl ServerSuite {
@@ -40,6 +45,7 @@ impl ServerSuite {
             caller: TestCaller::SuperAdmin,
             seed_callers: false,
             live_authentication: false,
+            fixed_clock: false,
         }
     }
 
@@ -69,6 +75,15 @@ impl ServerSuite {
         }
     }
 
+    /// A clock that stands still at [`FIXED_CLOCK_START`] until the test moves it, for the
+    /// throttles and TTLs measured against the clock.
+    pub const fn with_fixed_clock(self) -> Self {
+        Self {
+            fixed_clock: true,
+            ..self
+        }
+    }
+
     /// A server over freshly emptied tables. It is built per test: a pool is bound to the runtime
     /// of the `#[tokio::test]` that opened it, and assembly itself is in-memory and cheap.
     #[expect(
@@ -89,7 +104,7 @@ impl ServerSuite {
                 Authentication::Fixed(Arc::new(FakeAuthenticator::member()))
             }
         };
-        let environment = ApplicationEnvironment::new(
+        let mut environment = ApplicationEnvironment::new(
             database.clone(),
             Config::for_tests(),
             authentication,
@@ -97,6 +112,11 @@ impl ServerSuite {
                 issuer_transport: Arc::new(UnreachableIssuer),
             },
         );
+        let clock = self.fixed_clock.then(|| {
+            let clock = Arc::new(FixedClock::at(FIXED_CLOCK_START));
+            environment.clock = Arc::clone(&clock) as Arc<dyn kernel::ports::Clock>;
+            clock
+        });
         let application = match build_application(environment) {
             Ok(application) => application,
             Err(error) => panic!("the test application does not assemble: {error}"),
@@ -105,14 +125,23 @@ impl ServerSuite {
             client: ApiClient::new(application.router.clone()),
             database,
             application,
+            clock,
         }
     }
 }
+
+/// Where a suite `with_fixed_clock` starts: 2025-01-01T00:00:00Z.
+pub const FIXED_CLOCK_START: OffsetDateTime =
+    match OffsetDateTime::from_unix_timestamp(1_735_689_600) {
+        Ok(start) => start,
+        Err(_) => OffsetDateTime::UNIX_EPOCH,
+    };
 
 pub struct TestServer {
     pub client: ApiClient,
     pub database: Database,
     pub application: Application,
+    clock: Option<Arc<FixedClock>>,
 }
 
 impl TestServer {
@@ -124,6 +153,18 @@ impl TestServer {
     /// The app-wide query bus, for reading back through production paths.
     pub fn query_bus(&self) -> &QueryBus {
         &self.application.query_bus
+    }
+
+    /// Moves the suite's fixed clock forward.
+    #[expect(
+        clippy::panic,
+        reason = "moving a clock the suite did not fix is a broken test, not a result"
+    )]
+    pub fn advance_clock(&self, seconds: i64) {
+        match &self.clock {
+            Some(clock) => clock.advance(Duration::seconds(seconds)),
+            None => panic!("advance_clock needs a suite built `with_fixed_clock`"),
+        }
     }
 
     /// Waits for the background work requests scheduled (the sliding-TTL touches).

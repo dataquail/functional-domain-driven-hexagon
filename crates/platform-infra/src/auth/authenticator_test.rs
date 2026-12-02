@@ -92,3 +92,23 @@ async fn an_unavailable_store_is_kept_apart_from_a_bad_credential() {
         Err(AuthFailure::StoreUnavailable)
     );
 }
+
+#[tokio::test]
+async fn a_lookup_that_dies_answers_an_empty_500_and_only_an_unavailable_store_a_503() {
+    use axum::body::to_bytes;
+    use axum::response::IntoResponse;
+
+    let died = AuthFailure::Defect(cqrs::Defect::msg("lookup panicked"))
+        .into_http_failure()
+        .into_response();
+    let down = AuthFailure::StoreUnavailable
+        .into_http_failure()
+        .into_response();
+
+    assert_eq!(died.status(), 500);
+    assert_eq!(
+        to_bytes(died.into_body(), usize::MAX).await.unwrap().len(),
+        0
+    );
+    assert_eq!(down.status(), 503);
+}
