@@ -1,0 +1,32 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+auth-module = { path = "../modules/auth/module" }
+authz = { path = "../libs/authz" }
+axum.workspace = true
+billing-module = { path = "../modules/billing/module" }
+cqrs = { path = "../libs/cqrs" }
+database = { path = "../database" }
+kernel = { path = "../kernel", features = ["application"] }
+organization-module = { path = "../modules/organization/module" }
+platform-infra = { path = "../platform-infra" }
+role-module = { path = "../modules/role/module" }
+thiserror.workspace = true
+todos-module = { path = "../modules/todos/module" }
+user-module = { path = "../modules/user/module" }
+wallet-module = { path = "../modules/wallet/module" }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+test-support = { path = "../test-support" }
+tokio.workspace = true

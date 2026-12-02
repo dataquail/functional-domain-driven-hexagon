@@ -1,19 +1,40 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { resetAndMigrate } from "@org/database/index";
 import * as Effect from "effect/Effect";
-import * as Redacted from "effect/Redacted";
+import * as Path from "effect/Path";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import pg from "pg";
 
 import { ADMIN_EMAIL } from "./admin-credentials";
 import { MEMBER_EMAIL } from "./member-credentials";
 import { type AcceptanceTarget } from "./target";
 
-export const runMigrations = (target: AcceptanceTarget) =>
-  resetAndMigrate({ url: Redacted.make(target.databaseUrl), ssl: false }).pipe(
-    Effect.asVoid,
-    Effect.provide(NodeServices.layer),
-    Effect.orDie,
+const migratorReset = (repositoryRoot: string, databaseUrl: string) =>
+  ChildProcess.make(
+    "cargo",
+    ["run", "--quiet", "--locked", "-p", "database", "--bin", "migrate", "--", "reset", "--test"],
+    {
+      cwd: repositoryRoot,
+      env: { DATABASE_URL_TEST: databaseUrl },
+      extendEnv: true,
+      stdout: "inherit",
+      stderr: "inherit",
+      forceKillAfter: "5 seconds",
+    },
   );
+
+// The app schemas belong to the Rust migrator (crates/database); cargo rebuilds it only when it changed.
+export const runMigrations = (target: AcceptanceTarget) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const repositoryRoot = yield* path.fromFileUrl(new URL("../../..", import.meta.url));
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const exitCode = yield* spawner.exitCode(migratorReset(repositoryRoot, target.databaseUrl));
+
+    if (exitCode !== 0) {
+      return yield* Effect.die(new Error(`[acceptance] the migrator exited with ${exitCode}`));
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
 
 // Runs `work`, then `release` whether or not it failed; the failure still propagates.
 export const releasingAfter = async <A>(

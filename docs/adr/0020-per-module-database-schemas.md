@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-05-18
+- Amended: 2026-12-02 by [ADR-0042](0042-rust-architecture-enforcement.md) — `local/no-cross-schema-sql-access` is retired; `[[sql]] no-cross-schema-sql` in `crates/architecture.toml` enforces the same table, and adding a module's schema is a SQL migration plus `MODULE_SCHEMAS` in `crates/database`.
 
 ## Context
 

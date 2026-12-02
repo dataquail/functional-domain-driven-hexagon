@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-05-26
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — ports are traits in `domain/src/ports/{repositories,clients,acl}/`, and a module reaches a peer only through its `-imports` crate over the peer's `-exports` crate.
 
 ## Context and Problem Statement
 

@@ -1,0 +1,31 @@
+[package]
+name = "test-support"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app = { path = "../app" }
+async-trait.workspace = true
+axum.workspace = true
+billing-module = { path = "../modules/billing/module" }
+contracts = { path = "../contracts" }
+cqrs = { path = "../libs/cqrs", features = ["testing"] }
+database = { path = "../database" }
+kernel = { path = "../kernel", features = ["application", "testing"] }
+platform-infra = { path = "../platform-infra", features = ["testing"] }
+serde.workspace = true
+serde_json.workspace = true
+tower.workspace = true
+unit-of-work = { path = "../libs/unit-of-work", features = ["testing"] }
+time.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+tokio.workspace = true

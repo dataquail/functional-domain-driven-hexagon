@@ -1,0 +1,173 @@
+[
+  {
+    "input": { "page": "1", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "01", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "1.0", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "1e1", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"10\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": " 2", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"2\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "2 ", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"2\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected a value greater than or equal to 1\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "0", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected a value greater than or equal to 1\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "-1", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected a value greater than or equal to 1\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "0x10", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"16\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "0X1f", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"31\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "0b11", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"3\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "0o17", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"15\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "-0x10", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "Infinity", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "-Infinity", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "NaN", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "+3", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"3\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "1_0", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": ".5e1", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"5\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "5.", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"5\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": ".", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "1e", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "abc", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "1.5", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": " 7﻿", "pageSize": "10" },
+    "ok": true,
+    "decoded": "{\"page\":\"7\",\"pageSize\":\"10\"}"
+  },
+  {
+    "input": { "page": "1e400", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "9007199254740993", "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected an integer\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "1", "pageSize": "1" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"1\"}"
+  },
+  {
+    "input": { "page": "1", "pageSize": "100" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"100\"}"
+  },
+  {
+    "input": { "page": "1", "pageSize": "101" },
+    "ok": false,
+    "issue": "Expected a value between 1 and 100\n  at [\"pageSize\"]"
+  },
+  {
+    "input": { "page": "1", "pageSize": "0" },
+    "ok": false,
+    "issue": "Expected a value between 1 and 100\n  at [\"pageSize\"]"
+  },
+  { "input": { "page": "1" }, "ok": false, "issue": "Missing key\n  at [\"pageSize\"]" },
+  {
+    "input": { "page": ["1", "2"], "pageSize": "10" },
+    "ok": false,
+    "issue": "Expected string\n  at [\"page\"]"
+  },
+  {
+    "input": { "page": "1", "pageSize": "10", "extra": "ignored" },
+    "ok": true,
+    "decoded": "{\"page\":\"1\",\"pageSize\":\"10\"}"
+  }
+]

@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-04-25
+- Amended: 2026-12-02 by [ADR-0042](0042-rust-architecture-enforcement.md) — the server's architecture is enforced by the crate graph, `cargo xtask arch` over `crates/architecture.toml`, and cargo-deny; this ADR's successors govern the TypeScript packages only.
 
 ## Context and Problem Statement
 

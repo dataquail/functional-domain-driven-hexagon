@@ -1,0 +1,27 @@
+[package]
+name = "organization-interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+authz = { path = "../../../libs/authz" }
+axum.workspace = true
+contracts = { path = "../../../contracts" }
+cqrs = { path = "../../../libs/cqrs" }
+kernel = { path = "../../../kernel", features = ["application"] }
+organization-application = { path = "../application" }
+organization-domain = { path = "../domain" }
+platform-infra = { path = "../../../platform-infra" }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+test-support = { path = "../../../test-support" }
+tokio.workspace = true
+unit-of-work = { path = "../../../libs/unit-of-work", features = ["testing"] }
+uuid.workspace = true

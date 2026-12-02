@@ -1,0 +1,126 @@
+# cargo-deny (>= 0.22): crate-level bans, licences, advisories and sources for the Rust workspace.
+# Who-may-depend-on-whom inside the workspace is held twice: here, by `wrappers` (exact crate names
+# only — cargo-deny matches no globs, so module crates are enumerated), and generically by the
+# crate kinds in crates/architecture.toml, which capture {module} (ADR-0042).
+
+[graph]
+all-features = true
+
+[advisories]
+ignore = []
+
+[licenses]
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.93
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+  { crate = "openssl", reason = "TLS is rustls everywhere; openssl drags a system library into every build." },
+  { crate = "openssl-sys", reason = "TLS is rustls everywhere; openssl drags a system library into every build." },
+  { crate = "native-tls", reason = "TLS is rustls everywhere; native-tls is openssl on Linux." },
+  { crate = "tokio-postgres", wrappers = ["database", "deadpool-postgres", "tokio-postgres-rustls", "platform-worker", "worker"], reason = "The Postgres driver is an implementation detail of the database crate; everything else speaks its client." },
+  { crate = "deadpool-postgres", wrappers = ["database"], reason = "The pool is an implementation detail of the database crate." },
+  { crate = "worker", wrappers = ["platform-worker"], reason = "workers-rs is the Cloudflare Worker host (ADR-0043): only the Worker entrypoint names it, as only platform/worker/ named cloudflare:workers." },
+  { crate = "axum", wrappers = [
+    "auth-interface",
+    "billing-interface",
+    "organization-interface",
+    "role-interface",
+    "todos-interface",
+    "user-interface",
+    "wallet-interface",
+    "platform-infra",
+    "app",
+    "platform-worker",
+    "worker",
+    "test-support",
+  ], reason = "HTTP stops at the inbound adapters and the composition roots; a use case never sees a request." },
+  { crate = "reqwest", wrappers = [
+    "platform-infra",
+    "opentelemetry-otlp",
+    "opentelemetry-http",
+  ], reason = "Outbound HTTP is platform-infra's HttpClient port; an adapter is written over the port, never a client." },
+  { crate = "auth-exports", wrappers = [
+    "auth-imports",
+    "billing-imports",
+    "organization-imports",
+    "role-imports",
+    "todos-imports",
+    "user-imports",
+    "wallet-imports",
+  ], reason = "A module's peer surface is reached only through another module's -imports crate (ADR-0032); the xtask holds the same rule for module names not listed here." },
+  { crate = "billing-exports", wrappers = [
+    "auth-imports",
+    "billing-imports",
+    "organization-imports",
+    "role-imports",
+    "todos-imports",
+    "user-imports",
+    "wallet-imports",
+  ], reason = "A module's peer surface is reached only through another module's -imports crate (ADR-0032); the xtask holds the same rule for module names not listed here." },
+  { crate = "organization-exports", wrappers = [
+    "auth-imports",
+    "billing-imports",
+    "organization-imports",
+    "role-imports",
+    "todos-imports",
+    "user-imports",
+    "wallet-imports",
+  ], reason = "A module's peer surface is reached only through another module's -imports crate (ADR-0032); the xtask holds the same rule for module names not listed here." },
+  { crate = "role-exports", wrappers = [
+    "auth-imports",
+    "billing-imports",
+    "organization-imports",
+    "role-imports",
+    "todos-imports",
+    "user-imports",
+    "wallet-imports",
+  ], reason = "A module's peer surface is reached only through another module's -imports crate (ADR-0032); the xtask holds the same rule for module names not listed here." },
+  { crate = "todos-exports", wrappers = [
+    "auth-imports",
+    "billing-imports",
+    "organization-imports",
+    "role-imports",
+    "todos-imports",
+    "user-imports",
+    "wallet-imports",
+  ], reason = "A module's peer surface is reached only through another module's -imports crate (ADR-0032); the xtask holds the same rule for module names not listed here." },
+  { crate = "user-exports", wrappers = [
+    "auth-imports",
+    "billing-imports",
+    "organization-imports",
+    "role-imports",
+    "todos-imports",
+    "user-imports",
+    "wallet-imports",
+  ], reason = "A module's peer surface is reached only through another module's -imports crate (ADR-0032); the xtask holds the same rule for module names not listed here." },
+  { crate = "wallet-exports", wrappers = [
+    "auth-imports",
+    "billing-imports",
+    "organization-imports",
+    "role-imports",
+    "todos-imports",
+    "user-imports",
+    "wallet-imports",
+  ], reason = "A module's peer surface is reached only through another module's -imports crate (ADR-0032); the xtask holds the same rule for module names not listed here." },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

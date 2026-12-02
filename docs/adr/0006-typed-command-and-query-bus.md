@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-04-24
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — the typed bus is `crates/libs/cqrs` (`Message`, `command_group!`/`query_group!`, `subset!`, `Dispatcher`), which replaced `@effect-server-utils/cqrs`; the design is unchanged.
 
 ## Context and Problem Statement
 

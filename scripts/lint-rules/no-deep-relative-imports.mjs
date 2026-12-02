@@ -3,8 +3,8 @@
  * @fileoverview prevent relative imports going up more than one level (../../)
  * in packages that configure a `@/` path alias.
  *
- * The alias does not resolve to the same place in every package — server maps
- * `@/*` to `src/*`, web maps it to the package root — so the root is declared
+ * The alias does not resolve to the same place in every package — web maps it
+ * to the package root — so the root is declared
  * per package rather than assumed to be `src`. A package absent from the map
  * has no alias for the fix to point at, so the rule must not run there: telling
  * an author to "use @/..." in a package with no such path is worse than silence.
@@ -19,7 +19,6 @@ import path from "path";
 // package prefix → the directory its `@/` alias resolves to, relative to the
 // package. Keep in sync with each package's tsconfig `paths`.
 const ALIAS_ROOT_BY_PACKAGE = {
-  "packages/server": "src",
   "packages/web": ".",
 };
 

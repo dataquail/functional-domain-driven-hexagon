@@ -3,6 +3,7 @@
 - Status: Accepted
 - Amended: 2026-10-11 by ADR-0035 — after-commit envelopes cross a Cloudflare Queue; the sweeper is a cron.
 - Date: 2026-04-24
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) and [ADR-0043](0043-rust-server-hosting.md) — the boundary and bus are `crates/libs/{unit-of-work,cqrs}`; in the Worker after-commit work joins `waitUntil` or runs inline, and sagas need a spawner seam before they can run there.
 
 ## Context and Problem Statement
 

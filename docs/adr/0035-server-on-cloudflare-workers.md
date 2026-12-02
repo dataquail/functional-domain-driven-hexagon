@@ -3,6 +3,7 @@
 - Status: Accepted; amended by [ADR-0039](0039-deploy-pipeline-stages-and-limits.md) — `workersDev` now serves previews and the server Worker on staging; deployed stages turn on Workers Observability
 - Date: 2026-10-11
 - Amends: ADR-0007 (after-commit delivery crosses a Cloudflare Queue), ADR-0012 (spans export over fetch, per invocation), ADR-0018 (Next's rewrite targets the server Worker).
+- Amended: 2026-12-02 by [ADR-0043](0043-rust-server-hosting.md) — the server Worker is the workers-rs build of `crates/platform-worker`; its bindings, queue, crons and per-invocation composition are unchanged.
 
 ## Context and Problem Statement
 

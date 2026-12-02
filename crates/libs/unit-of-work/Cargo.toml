@@ -1,0 +1,29 @@
+[package]
+name = "unit-of-work"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+testing = ["cqrs/testing"]
+
+[dependencies]
+unit-of-work-core = { path = "../unit-of-work-core" }
+async-trait.workspace = true
+cqrs = { path = "../cqrs" }
+futures.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+cqrs = { path = "../cqrs", features = ["testing"] }
+pretty_assertions.workspace = true
+serde_json.workspace = true

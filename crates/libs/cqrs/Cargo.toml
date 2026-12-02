@@ -1,0 +1,33 @@
+[package]
+name = "cqrs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+testing = ["dep:unit-of-work-core"]
+
+[dependencies]
+cqrs-core = { path = "../cqrs-core" }
+futures.workspace = true
+opentelemetry.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-opentelemetry.workspace = true
+unit-of-work-core = { path = "../unit-of-work-core", optional = true }
+uuid.workspace = true
+
+[dev-dependencies]
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
+pretty_assertions.workspace = true
+tracing-subscriber.workspace = true
+unit-of-work-core = { path = "../unit-of-work-core" }

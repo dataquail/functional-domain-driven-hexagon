@@ -304,15 +304,9 @@
   },
   "overrides": [
     {
-      "files": ["packages/server/**/*.{ts,tsx,js,jsx}", "packages/web/**/*.{ts,js}"],
+      "files": ["packages/web/**/*.{ts,js}"],
       "rules": {
         "local/no-deep-relative-imports": "error"
-      }
-    },
-    {
-      "files": ["packages/server/src/modules/**/*.{ts,tsx}"],
-      "rules": {
-        "local/no-cross-schema-sql-access": "error"
       }
     },
     {
@@ -320,23 +314,6 @@
       "rules": {
         "storybook/no-uninstalled-addons": "error"
       }
-    },
-    {
-      "files": [
-        "packages/server/src/modules/**/*.command-handlers.ts",
-        "packages/server/src/modules/**/*.query-handlers.ts",
-        "packages/server/src/modules/**/queries/*.query.ts",
-        "packages/server/src/modules/**/policies/*.policies.ts",
-        "packages/server/src/modules/**/policies/*.resource-resolver*.ts",
-        "packages/server/src/globals/infrastructure/auth/authz.ts"
-      ],
-      "rules": {
-        "typescript/consistent-type-definitions": "off"
-      }
-    },
-    {
-      "files": ["packages/server/src/modules/**/*.{ts,tsx}"],
-      "rules": {}
     },
     {
       // Storybook's config resolves its own paths with node's modules.

@@ -17,6 +17,7 @@ pnpm dev      # alchemy dev: web Worker :3000, server Worker :3001, identity Wor
 - **Node** 24 — [.nvmrc](../.nvmrc) pins 24.21.0
 - **pnpm** 10.3.x (`corepack enable` then `corepack prepare pnpm@10.3.0 --activate`)
 - **Docker** with `docker compose` v2 (Docker Desktop, OrbStack, or Linux engine)
+- **Rust** via rustup — [rust-toolchain.toml](../rust-toolchain.toml) pins the channel, clippy, rustfmt and the `wasm32-unknown-unknown` target, so the first `cargo` call installs them. The server Worker builds with `cargo install worker-build --version 0.9.0 --locked`; `pnpm check:rust` also needs `cargo install --locked cargo-deny`, and `pnpm coverage:rust` needs `cargo install --locked cargo-llvm-cov` plus `rustup component add llvm-tools-preview`. The app's migrator is a Rust binary, so `pnpm bootstrap` needs the toolchain too.
 
 ## What `pnpm bootstrap` does
 
@@ -58,10 +59,10 @@ Creates the identity Worker's database on the same Postgres when it is missing, 
 
 ```sh
 pnpm db:migrate
-pnpm --filter @org/database db:migrate:test
+pnpm db:migrate:test
 ```
 
-`db:migrate` applies the app's migrations (tracked in `effect_sql_migrations`, ADR-0011) and then Better Auth's against the identity database. The test DB is migrated too, because the integration suite reads `DATABASE_URL_TEST`. Idempotent.
+`db:migrate` applies the app's migrations — SQL files in [crates/database/migrations](../crates/database/migrations), run by the Rust migrator (`cargo run -p database --bin migrate`) and tracked in `public.effect_sql_migrations` (ADR-0011) — and then Better Auth's against the identity database. The test DB is migrated too, because the integration suites read `DATABASE_URL_TEST`. Idempotent. `pnpm db:reset` drops every module schema of `DATABASE_URL` and migrates again. The migrator reads `.env` beneath the shell's environment and refuses an argument it does not know.
 
 ### 6. Seed the identity Worker
 
@@ -82,7 +83,7 @@ starts the Workers stack under `alchemy dev`: the SvelteKit web Worker on :3000,
 
 ## Run the Workers stack
 
-The Cloudflare side of the stack lives in [packages/infra](../packages/infra) and is run by Alchemy: the databases' Hyperdrive configurations, the domain-event queue and its dead-letter queue, the server Worker whose code is [packages/server/src/platform/worker/main.ts](../packages/server/src/platform/worker/main.ts), the identity Worker whose code is [packages/identity](../packages/identity), and the SvelteKit Worker built from [packages/web](../packages/web).
+The Cloudflare side of the stack lives in [packages/infra](../packages/infra) and is run by Alchemy: the databases' Hyperdrive configurations, the domain-event queue and its dead-letter queue, the server Worker whose code is the Rust crate [crates/platform-worker](../crates/platform-worker) (built by `pnpm build:server`, which `pnpm dev`, `pnpm test:workers` and `pnpm deploy:cf` run first; ADR-0043), the identity Worker whose code is [packages/identity](../packages/identity), and the SvelteKit Worker built from [packages/web](../packages/web).
 
 Under `alchemy dev` no Cloudflare or Neon resource is created and no credentials are read: Hyperdrive passes straight through to the docker Postgres named by `DATABASE_URL` (and `IDENTITY_DATABASE_URL`), the queues run in Alchemy's local broker (in memory, so a restart drops what is in flight), and state is kept in `packages/infra/.alchemy/`. Alchemy keeps a dev sidecar running between invocations; stop the whole process group with SIGINT, or it keeps :3001 and :3002.
 
@@ -143,7 +144,7 @@ pnpm destroy:cf --stage dev_$USER
 DATABASE_URL='postgresql://…app…?sslmode=require' IDENTITY_DATABASE_URL='postgresql://…identity…?sslmode=require' pnpm db:migrate
 ```
 
-Deployed stages export no Effect spans; Workers Observability carries their logs and traces (ADR-0039).
+Deployed stages export no OTLP spans; Workers Observability carries their logs and traces (ADR-0039).
 
 ## Start over
 
@@ -174,6 +175,8 @@ The server's `IDENTITY_CLIENT_ID` / `IDENTITY_CLIENT_SECRET` no longer match the
 
 - [0034 — The identity Worker: Better Auth as the OIDC issuer](adr/0034-identity-worker-with-better-auth.md)
 - [0035 — The server on Cloudflare Workers](adr/0035-server-on-cloudflare-workers.md)
+- [0041 — The server in Rust](adr/0041-server-in-rust.md)
+- [0043 — Hosting the Rust server](adr/0043-rust-server-hosting.md)
 - [0017 — Frontend auth flow](adr/0017-frontend-auth-flow.md)
 - [0037 — The SvelteKit renderer on Workers](adr/0037-sveltekit-renderer-on-workers.md)
 - [0038 — Postgres on Neon, reached through Hyperdrive](adr/0038-neon-behind-hyperdrive.md)

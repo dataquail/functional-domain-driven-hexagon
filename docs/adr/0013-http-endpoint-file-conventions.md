@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-04-25
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — an endpoint is a folder (`interface/src/http/<endpoint>/{endpoint.rs, endpoint_integration_test.rs}`), registered in `endpoint_groups.rs`; the parity rule is `endpoint-integration-test` (ADR-0042).
 
 ## Context and Problem Statement
 

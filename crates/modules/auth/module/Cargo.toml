@@ -1,0 +1,27 @@
+[package]
+name = "auth-module"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+auth-application = { path = "../application" }
+auth-domain = { path = "../domain" }
+auth-infrastructure = { path = "../infrastructure" }
+auth-interface = { path = "../interface" }
+cqrs = { path = "../../../libs/cqrs" }
+database = { path = "../../../database" }
+kernel = { path = "../../../kernel", features = ["application"] }
+platform-infra = { path = "../../../platform-infra" }
+role-module = { path = "../../role/module" }
+unit-of-work = { path = "../../../libs/unit-of-work" }
+user-module = { path = "../../user/module" }
+
+[dev-dependencies]
+auth-application = { path = "../application", features = ["testing"] }
+pretty_assertions.workspace = true

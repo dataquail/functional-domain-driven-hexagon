@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://dataquail.github.io/goodbones/schema/architecture.schema.json
 #
-# The architecture policy: every boundary in this monorepo, as one manifest.
+# The architecture policy: every boundary in this monorepo's TypeScript packages, as one
+# manifest. The server is a Rust workspace (crates/), governed by crates/architecture.toml,
+# the xtask and deny.toml (ADR-0042); nothing here reaches it.
 # This file holds what is true of the whole repository — resolution, the
 # prohibitions, the export restrictions, the graph rules, the ratchets and the
 # fragments every package shares — and includes one node file per package,
@@ -40,8 +42,9 @@
 baseline: .architecture-baseline.json
 
 resolve:
-  # The web app resolves `@/*` to its own root; everything else resolves
-  # through the server-side mapping. The catch-all must come last.
+  # The web app and the acceptance suite resolve `@/*` to their own roots;
+  # everything else resolves through the shared mapping. The catch-all must
+  # come last.
   scopes:
     - files: "^packages/web/"
       language: typescript
@@ -67,15 +70,17 @@ resolve:
 # The conformance ceilings are what `architecture conformance packages`
 # reports for residue, vacant nodes, slack and concentration; lower one when
 # the number falls, never raise one — the fix is deleting the allowance or
-# reaching the file.
+# reaching the file. The cutover (ADR-0041) re-measured every floor over the
+# 375 TypeScript files left once packages/server, packages/jobs and
+# packages/database were deleted: the server was the tightest-governed tree,
+# so imports and structure fell with its share of the denominator.
 limits:
-  unrestricted: 1
+  unrestricted: 0
   partial: 0
-  coverage: { imports: 0.96, structure: 0.87, members: 0.15, surface: 0.94, graph: 1 }
-  conformance: { residue: 0, vacant: 7, slack: 23, concentration: 0 }
+  coverage: { imports: 0.94, structure: 0.79, members: 0.40, surface: 0.94, graph: 1 }
+  conformance: { residue: 0, vacant: 0, slack: 4, concentration: 0 }
 
 aliases:
-  "@": packages/server/src
   "~": packages
 
 # Prohibitions that hold for every file in the repo.
@@ -86,18 +91,15 @@ deny:
       code — if two tests need the same fixture, the fixture belongs beside them in a harness,
       not inside one of the tests.
   - match: "**/node_modules/@effect/sql-pg/**"
-    except:
-      ["~/database/src/**", "~/server/src/globals/infrastructure/database/criteria-to-sql.test.ts"]
     message: >-
-      The SQL driver is an implementation detail of @org/database. Everything else speaks the
-      `Database` client and the row-decoding helpers that package publishes; reaching for
-      @effect/sql-pg directly puts driver types in a signature the rest of the repo has to live
-      with.
+      No TypeScript package speaks SQL to the app database. Its schemas, migrations and queries
+      belong to the Rust server (crates/database, ADR-0041); a client reaches that data over HTTP
+      through @org/contracts, and the identity Worker keeps its own database behind Better Auth's
+      adapter.
   - match: "**/node_modules/effect/dist/rpc/**"
     message: >-
-      The RPC transport stays behind @effect-server-utils/cqrs. Messages are declared with
-      Command.make / Query.make and dispatched through the bus; reaching for effect/rpc
-      directly bypasses the routing table, the middleware and the span the bus provides.
+      The server speaks HTTP, as @org/contracts declares it, and nothing else. A client reaching
+      for effect/rpc is speaking a protocol no server here answers.
   - match: ["**/node_modules/alchemy/**", "**/node_modules/@alchemy.run/**"]
     except: ["~/infra/**"]
     message: >-
@@ -129,65 +131,10 @@ deny:
       name the Workers binding types. Everything below the entrypoint takes what a binding gives
       it as an ordinary port or value, so the same code still runs on Node and in a unit test.
 
-# Which importers may name a given exported symbol. A path rule cannot say
-# this: every importer of a barrel resolves to the same file, so only the
-# imported name separates a bus factory from the Tag beside it.
+# Which importers may name a given exported symbol, and in which binding form.
+# A path rule cannot say this: every importer of a barrel resolves to the same
+# file, so only the imported name separates one export from the next.
 exports:
-  - name: bus-factories-at-composition-roots
-    message: >-
-      Constructing a bus takes the WHOLE routing table, so anything that builds one could answer
-      a message with a different module's handler than the composed application would. Only a
-      composition root may (ADR-0006): platform/worker/main.ts,
-      globals/infrastructure/cqrs/cqrs-runtime.ts, or test-utils/.
-      Depend on the CommandBus/QueryBus Tag instead, or — inside a module — publish that module's
-      own surface with Command.dispatcher. The event bus, the unit of work and the
-      unhandled-failure sink are fenced for a related reason: a second instance of any of them is
-      subscribers nobody notifies, a transaction nobody joins, or reports nobody reads.
-    # Both libraries publish every module as its own export subpath as well as
-    # through the barrel, so the target admits either — a deep import is
-    # otherwise a one-character way around this.
-    module: "**/node_modules/@effect-server-utils/**"
-    symbols:
-      - makeCommandBus
-      - makeQueryBus
-      - mergeDispatchTables
-      - makeEventBus
-      - makeUnitOfWork
-      - makeUnhandledFailures
-    except:
-      [
-        "@/platform/worker/main.ts",
-        "@/globals/infrastructure/cqrs/**",
-        "@/test-utils/**",
-        "**/*.test.ts",
-      ]
-    # Named bindings only, deliberately: neither library publishes a default
-    # export, so `import makeCommandBus from` is a type error before it is a
-    # policy question. The namespace form is the real way around a symbols
-    # list, and the next restriction closes it.
-    probe:
-      source: 'import { makeCommandBus } from "@effect-server-utils/cqrs";'
-      symbol: makeCommandBus
-  - name: no-whole-server-utils-imports
-    message: >-
-      Taking an @effect-server-utils package whole — `import * as`, `export *`, `import()` or
-      `require()` — binds every name it publishes at once, including the bus, unit-of-work and
-      unhandled-failure factories the previous restriction fences to composition roots; a
-      namespace binding would carry them past it unnamed. Import the names you use.
-    module: "**/node_modules/@effect-server-utils/**"
-    kinds: [namespace]
-    # The DDD contracts tier re-exports one domain-safe library module
-    # wholesale, on purpose and with its reasons written in the file; its
-    # own allowlist keeps it from naming the module that holds a factory.
-    except:
-      - "@/platform/worker/main.ts"
-      - "@/globals/infrastructure/cqrs/**"
-      - "@/test-utils/**"
-      - "**/*.test.ts"
-      - "@/globals/application/ddd/domain-event.ts"
-    probe:
-      source: 'import * as Cqrs from "@effect-server-utils/cqrs";'
-      symbol: "*"
   - name: no-effect-namespace-imports
     message: >-
       Import an Effect module by its own subpath as a namespace — `import * as Effect from
@@ -252,11 +199,9 @@ graph:
         # Vitest resolves `$app/*` to these stubs by alias; the graph resolves it to Kit.
         - "~/web/test/kit/**"
         - "~/acceptance/playwright.config.ts"
-        # Process entrypoints and package bins; workerd loads the server Worker by path.
-        - "@/platform/worker/main.ts"
+        # Process entrypoints and package bins.
         - "~/cli/src/main.ts"
         - "~/mcp/src/main.ts"
-        - "~/database/src/scripts/**"
         # The Alchemy CLI loads the stack by convention, and the identity Worker by path.
         - "~/infra/alchemy.run.ts"
         - "~/identity/src/platform/worker/identity-worker.ts"
@@ -270,59 +215,20 @@ graph:
         - "~/web/src/hooks.server.ts"
         - "~/web/src/hooks.client.ts"
   reach:
-    - name: domain-reaches-no-adapter
-      message: >-
-        A module's domain transitively reaches an adapter. The domain may only ever see effect
-        and the DDD kernel (globals/application/ddd/); a path from it to infrastructure/,
-        interface/ or a shared Live means one of the tiers it names has widened past what the
-        domain is allowed to know about.
-      from: "@/modules/*/domain/**"
-      fromNot: "**/*.test.ts"
-      to:
-        - "@/modules/*/infrastructure/**"
-        - "@/modules/*/interface/**"
-        - "@/globals/infrastructure/**/*-live.ts"
-    - name: use-cases-reach-no-adapter
-      message: >-
-        A use case transitively reaches an adapter. Commands, queries, event handlers and sagas
-        depend on ports and messages; an adapter is wired against them at a composition root,
-        never beneath them. Whichever file on the route named the adapter has stepped outside its
-        tier.
-      from:
-        - "@/modules/*/commands/**"
-        - "@/modules/*/queries/**"
-        - "@/modules/*/event-handlers/**"
-        - "@/modules/*/sagas/**"
-      fromNot: "**/*.test.ts"
-      to: ["@/modules/*/infrastructure/**", "@/modules/*/interface/**"]
-    # The `via` shape: a path is fine as long as it steps onto the
-    # mediating tier. globals/infrastructure/cqrs/ and framework/ name a
-    # module's barrel, and the barrel may reach whatever it publishes;
-    # only a route that avoids every barrel is the violation.
-    - name: globals-reach-modules-only-through-barrels
-      message: >-
-        A shared global reaches inside a module without passing through its platform surface.
-        globals/infrastructure/cqrs/ and globals/infrastructure/framework/ may name a module's
-        <feature>.platform.ts; anything a route from globals/ touches without going through one is
-        a module internal the module is free to change without telling the shared tier.
-      from: "@/globals/**"
-      fromNot: "**/*.test.ts"
-      to: "@/modules/*/**"
-      via: "@/modules/*/*.platform.ts"
-    - name: web-never-reaches-the-server
-      message: >-
-        A web renderer transitively reaches packages/server. The browser talks to the BFF over HTTP
-        through the contracts package and nothing else; a route from web to the server means a
-        package both depend on has grown a server dependency.
-      from: "~/web/**"
-      to: "~/server/**"
     - name: contracts-reach-nothing
       message: >-
-        @org/contracts transitively reaches the server, web or the database. It is the root of
-        the dependency graph — every package depends on it — so anything it reaches becomes a
-        dependency of the whole repo.
+        @org/contracts transitively reaches another package. It is the root of the TypeScript
+        dependency graph — every client depends on it — so anything it reaches becomes a
+        dependency of every client.
       from: "~/contracts/**"
-      to: ["~/server/**", "~/web/**", "~/database/**"]
+      to:
+        - "~/api-client/**"
+        - "~/cli/**"
+        - "~/components/**"
+        - "~/identity/**"
+        - "~/infra/**"
+        - "~/mcp/**"
+        - "~/web/**"
 
 # Fragments the tree reuses. `{ use: <name> }` anywhere below is replaced by a
 # copy of the fragment before the manifest is decoded; a key written beside
@@ -357,13 +263,10 @@ defs:
 # repo, and this list is the index of every file that takes part.
 tree:
   "~/contracts/": { include: packages/contracts/architecture.yaml }
-  "~/database/": { include: packages/database/architecture.yaml }
   "~/api-client/": { include: packages/api-client/architecture.yaml }
   "~/cli/": { include: packages/cli/architecture.yaml }
   "~/mcp/": { include: packages/mcp/architecture.yaml }
-  "~/jobs/": { include: packages/jobs/architecture.yaml }
   "~/infra/": { include: packages/infra/architecture.yaml }
   "~/identity/": { include: packages/identity/architecture.yaml }
   "~/components/": { include: packages/components/architecture.yaml }
   "~/web/": { include: packages/web/architecture.yaml }
-  "~/server/src/": { include: packages/server/architecture.yaml }

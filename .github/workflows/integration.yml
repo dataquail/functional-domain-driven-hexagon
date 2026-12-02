@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   integration:
-    name: Integration (server + jobs)
+    name: Integration (identity)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -29,35 +29,13 @@ jobs:
           --health-retries 10
 
     env:
+      # Identity's global setup creates `<name>-identity` beside this database and migrates it.
       DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/effect-monorepo-test
-      # `EnvVars.Default` (provided by `TestServerLive` via `Layer.provide`)
-      # eagerly validates every Config field. The test runtime overrides the
-      # database with `TestDatabaseLive` (which reads `DATABASE_URL_TEST`)
-      # and the auth middleware with `UserAuthMiddlewareFake` — so the
-      # values below only need to satisfy parser shape, never get reached
-      # at runtime. `DATABASE_URL` mirrors the test URL as a defense-in-
-      # depth measure: if any code path slips past the override and reads
-      # the prod URL, it lands on the test DB instead of a real one.
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/effect-monorepo-test
-      IDENTITY_ISSUER: http://localhost:3002/api/auth
-      IDENTITY_CLIENT_ID: ci-integration-tests-placeholder
-      IDENTITY_CLIENT_SECRET: ci-integration-tests-placeholder
-      SESSION_COOKIE_SECRET: 0000000000000000000000000000000000000000000000000000000000000000
-      # `FakeBillingGatewayLive` is provided by `TestServerLive`, so the
-      # Stripe SDK is never instantiated and these values never reach a
-      # real Stripe call. They only have to satisfy `Config.redacted`/
-      # `Config.string` parser shape at boot.
-      STRIPE_SECRET_KEY: sk_test_ci_placeholder
-      STRIPE_WEBHOOK_SECRET: whsec_test_ci_placeholder
-      STRIPE_PRICE_ID_DEFAULT: price_test_ci_placeholder
 
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
-      # Two sequential root workspace runs (server, then jobs) rather than one
-      # run over both projects: they share a single test database and truncate
-      # between cases, so they must never overlap.
-      - name: Run integration suite (server + jobs) with coverage
+      - name: Run the identity integration suite with coverage
         run: pnpm test:coverage:integration
         env:
           NODE_OPTIONS: --max_old_space_size=8192
@@ -70,3 +48,46 @@ jobs:
           # hidden paths — without this the upload silently matches nothing.
           include-hidden-files: true
           retention-days: 1
+
+  # The Rust server's unit and integration suites under one instrumentation, held to the floors in
+  # coverage-rust.toml (ADR-0042). The integration tests hard-fail without the database, never skip.
+  rust:
+    name: Integration (Rust, with coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: effect-monorepo-test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/effect-monorepo-test
+
+    steps:
+      - uses: actions/checkout@v6
+      # The Rust gates are pnpm scripts over cargo; they need pnpm and Node, not node_modules.
+      - name: Install pnpm
+        uses: pnpm/action-setup@v5
+      - name: Install Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-key: rust-coverage
+          tools: cargo-llvm-cov@0.9.2
+      - name: Install llvm-tools
+        run: rustup component add llvm-tools-preview
+      - name: Unit + integration suites, merged coverage floors
+        run: pnpm coverage:rust

@@ -1,0 +1,34 @@
+name: Setup Rust
+description: >-
+  Install the toolchain rust-toolchain.toml pins (clippy, rustfmt and the wasm32 target with it),
+  restore the cargo registry, target/ and ~/.cargo/bin for this job, and install the cargo tools
+  the job names.
+
+inputs:
+  cache-key:
+    description: Keeps this job's target/ apart from other jobs', which build different profiles.
+    required: true
+  tools:
+    description: Comma-separated cargo tools with exact versions, e.g. cargo-deny@0.22.2.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # rustup reads rust-toolchain.toml; with no argument it installs exactly that channel,
+    # its components and targets.
+    - name: Install the pinned toolchain
+      shell: bash
+      run: rustup toolchain install && rustc --version
+
+    - name: Cache cargo
+      uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: ${{ inputs.cache-key }}
+
+    - name: Install cargo tools
+      if: inputs.tools != ''
+      uses: taiki-e/install-action@v2
+      with:
+        tool: ${{ inputs.tools }}

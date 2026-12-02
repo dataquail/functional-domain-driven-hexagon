@@ -1,0 +1,1584 @@
+# The Rust half of the architecture policy (ADR-0042): what the crate graph cannot say on its
+# own. Read by `cargo xtask arch`; proved by `cargo xtask arch-probes`.
+#
+# Patterns are repo-relative globs: `*` is part of one segment, `**` any number of segments,
+# `{name}` captures a segment (or part of one) and is referred back to by templates below.
+# Rust paths in [[uses]] use `::` the same way; `\\*` is a literal glob import (`use x::*`).
+#
+# Every rule carries a `message` saying what to do, and a `probe` — a violation it must refuse.
+# The xtask refuses to run if any rule does not refuse its own probe. Probes name the fixture
+# module `todos` (subdomain `todo`) and its peer `user` (xtask/fixtures/workspace).
+
+version = 1
+
+# A module folder whose owning Postgres schema is named differently (ADR-0020). Every module
+# absent here owns the schema named after its folder.
+[schema_by_module]
+role = "platform"
+
+# ─── crate edges ─────────────────────────────────────────────────────────────────────────────
+# One kind per crate path. Its dependencies are an allowlist, deny-by-default, read from
+# `cargo metadata`: `workspace` names workspace crates, `external` registry crates, `dev_*` what
+# tests may add. `{module}` is the crate's own module; `*-exports` is any module's.
+
+# ─── slack: an allowlist entry no crate uses (goodbones conformance `slack`) ─────────────────────
+
+[slack]
+ceiling = 0
+message = """
+An allowlist entry that no crate of its kind uses is a grant nobody needs: the next dependency \
+slips in under it without review. Delete the entry (or the module from its `only` list); add it \
+back, with its reason in the kind's message, in the change that first takes the dependency."""
+
+
+[[crate]]
+id = "module-domain"
+path = "crates/modules/{module}/domain"
+package = "{module}-domain"
+message = """
+A module's domain is pure: it names the kernel (without its `application` feature, which is where \
+it finds the Event trait, Failure and PersistenceUnavailable) and a handful of pure external crates (serde, thiserror, uuid, time, \
+async-trait for port traits) — never database, cqrs, unit-of-work, tokio, axum or a driver. If a \
+port needs a type from a library, the port is asking for an adapter's concern: move it behind the \
+port, into infrastructure. sha2 is admitted as a pure, I/O-free hash: a domain service that \
+defines how a credential is stored (auth's CredentialHash) needs a digest, and hand-rolled crypto \
+is worse than a vetted crate — auth's only; another module wanting a digest adds itself to `only`."""
+workspace = ["kernel"]
+external = ["serde", "thiserror", "uuid", "time", "async-trait", "sha2"]
+only = { sha2 = ["auth"] }
+dev_external = ["pretty_assertions", "serde_json"]
+probe = { path = "crates/modules/todos/domain", dependency = "cqrs" }
+
+[[crate]]
+id = "module-application"
+path = "crates/modules/{module}/application"
+package = "{module}-application"
+message = """
+A module's application crate (commands, queries, event handlers, sagas, policies) names its own \
+domain, the kernel, the three libraries (cqrs, unit-of-work, authz) and database (for queries \
+only — the [[uses]] rules hold that inside the crate). It never names another module, an adapter \
+crate, axum or a driver: a cross-module answer comes through a domain/ports/acl port whose \
+adapter lives in infrastructure. base64 is admitted as a pure, I/O-free encoding: a use case that \
+mints a secret (an API token, a device code) encodes the random bytes it was handed — auth's only, \
+and only in commands/ (base64-only-where-secrets-are-minted)."""
+workspace = ["{module}-domain", "kernel", "cqrs", "unit-of-work", "authz", "database"]
+external = ["serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing", "futures", "base64"]
+only = { base64 = ["auth"] }
+dev_workspace = ["{module}-infrastructure", "test-support"]
+dev_external = ["pretty_assertions", "tokio"]
+probe = { path = "crates/modules/todos/application", dependency = "tokio-postgres" }
+
+[[crate]]
+id = "module-infrastructure"
+path = "crates/modules/{module}/infrastructure"
+package = "{module}-infrastructure"
+message = """
+A module's infrastructure crate implements its ports: its own domain, its own -imports crate (ACL \
+adapters only), the kernel, database, cqrs, and the third-party SDKs its clients wrap — each SDK \
+granted to the module whose client wraps it (`only`): url and base64 to auth's OIDC client, hmac \
+and subtle to billing's Stripe client, sha2 to both, http to whichever speaks the HttpClient port. platform-infra is admitted for the \
+persistence helpers a repository is written on (criteria_to_where, ColumnMap, WhereFragment) and \
+the HttpClient port a client speaks — nothing else of it (infrastructure-platform-infra-helpers); its *_live adapters and composition pieces stay banned \
+(lives-only-at-composition-roots), since a shared Live is wired at a composition root. It never \
+names the interface crate — both are adapters, on opposite sides of the hexagon. Adding an SDK is \
+an edit to this list, in the open. Outbound HTTP goes through platform-infra's HttpClient port \
+(reqwest natively, fetch in the Worker), which speaks http's Request and Response, so http is \
+admitted and an HTTP client is not."""
+workspace = ["{module}-domain", "{module}-imports", "kernel", "database", "platform-infra", "cqrs"]
+external = [
+  "serde", "serde_json", "thiserror", "uuid", "time", "async-trait", "tracing",
+  "hmac", "sha2", "subtle", "base64", "url", "http",
+]
+only = { base64 = ["auth"], http = ["auth", "billing"], url = ["auth"], hmac = ["billing"], subtle = ["billing"], sha2 = ["auth", "billing"] }
+dev_workspace = ["test-support"]
+dev_external = ["pretty_assertions", "tokio"]
+probe = { path = "crates/modules/todos/infrastructure", dependency = "todos-interface" }
+
+[[crate]]
+id = "module-interface"
+path = "crates/modules/{module}/interface"
+package = "{module}-interface"
+message = """
+A module's interface crate translates the wire into use cases: its own application and domain \
+(ids and errors), its own -imports crate (event adapters only), its infrastructure (clients its \
+endpoints consume), contracts, platform-infra (HTTP helpers, CurrentUser), the libraries, and \
+axum. It reaches no other module and no database: dispatch a command or query. base64 is admitted \
+as a pure, I/O-free encoding for the wire values an endpoint signs or reads (a cookie payload) — \
+auth's only."""
+workspace = [
+  "{module}-application",
+  "{module}-domain",
+  "{module}-infrastructure",
+  "{module}-imports",
+  "contracts",
+  "platform-infra",
+  "kernel",
+  "cqrs",
+  "authz",
+  "unit-of-work",
+]
+external = ["axum", "serde", "serde_json", "uuid", "time", "async-trait", "base64"]
+only = { base64 = ["auth"] }
+dev_workspace = ["test-support"]
+dev_external = ["pretty_assertions", "tokio"]
+probe = { path = "crates/modules/todos/interface", dependency = "database" }
+
+[[crate]]
+id = "module-imports"
+path = "crates/modules/{module}/imports"
+package = "{module}-imports"
+message = """
+A module's -imports crate is its inventory of what it takes from other modules: other modules' \
+-exports crates and nothing else (ADR-0032). A foreign -module crate is wiring, not vocabulary — \
+the -module crate names it."""
+workspace = ["*-exports"]
+probe = { path = "crates/modules/todos/imports", dependency = "user-application" }
+
+[[crate]]
+id = "module-exports"
+path = "crates/modules/{module}/exports"
+package = "{module}-exports"
+message = """
+A module's -exports crate is its peer surface: it names its own application and domain (to \
+publish message subsets, events and errors) and cqrs (for the subset type) — nothing else. A \
+Layer-equivalent (a constructor, a -module crate) is never a peer export."""
+workspace = ["{module}-application", "{module}-domain", "cqrs"]
+probe = { path = "crates/modules/user/exports", dependency = "database" }
+
+[[crate]]
+id = "module-module"
+path = "crates/modules/{module}/module"
+package = "{module}-module"
+message = """
+A module's -module crate is the wiring plane (= <feature>.module.ts): it assembles its own crates \
+and provides the modules it reaches by naming their -module crates (ADR-0032). It names neither \
+-imports nor -exports — those are the coupling plane — and no HTTP framework of its own."""
+workspace = [
+  "{module}-domain",
+  "{module}-application",
+  "{module}-infrastructure",
+  "{module}-interface",
+  "*-module",
+  "kernel",
+  "cqrs",
+  "unit-of-work",
+  "authz",
+  "platform-infra",
+  "database",
+]
+dev_external = ["pretty_assertions"]
+probe = { path = "crates/modules/todos/module", dependency = "axum" }
+
+[[crate]]
+id = "kernel"
+path = "crates/kernel"
+package = "kernel"
+message = """
+The kernel (= globals/application) is the vocabulary every module is written against: shared ids, \
+the specification kit, the DomainEvent vocabulary, actions and the application ports. It names \
+the libraries it re-imbues and pure externals — never a module, database, an adapter or a runtime. \
+Its domain-safe half names only cqrs-core and unit-of-work-core; the `application` feature gates \
+the half that names the bus and authz host types, which a domain crate may not turn on."""
+workspace = ["cqrs", "cqrs-core", "unit-of-work-core", "authz"]
+external = ["serde", "serde_json", "thiserror", "uuid", "time", "async-trait"]
+dev_external = ["pretty_assertions"]
+optional = { cqrs = ["application"], authz = ["application"], async-trait = ["application"] }
+probe = { path = "crates/kernel", dependency = "database" }
+
+[[crate]]
+id = "lib-cqrs"
+path = "crates/libs/cqrs"
+package = "cqrs"
+message = """
+The cqrs library (= @effect-server-utils/cqrs) knows nothing of this application: no kernel, no \
+module, no database. It may lean on a runtime and serde for its transport and buses, and re-export \
+cqrs-core's vocabulary. opentelemetry and tracing-opentelemetry parent a dispatch's span on the \
+caller's trace context (ADR-0012), so they are its own; the OTEL SDK and a subscriber are test-only, \
+to assert those spans. unit-of-work-core (serde + thiserror) is an optional dependency that only \
+the `testing` feature turns on: it is how `testing::Sample` covers PersistenceUnavailable, the \
+failure most messages carry, which the orphan rule lets no module crate implement. The \
+unit-of-work runtime stays refused."""
+workspace = ["cqrs-core", "unit-of-work-core"]
+external = [
+  "serde",
+  "serde_json",
+  "thiserror",
+  "tokio",
+  "futures",
+  "tracing",
+  "uuid",
+  "time",
+  "opentelemetry",
+  "tracing-opentelemetry",
+]
+dev_external = ["pretty_assertions", "opentelemetry_sdk", "tracing-subscriber"]
+optional = { unit-of-work-core = ["testing"] }
+probe = { path = "crates/libs/cqrs", dependency = "kernel" }
+
+[[crate]]
+id = "lib-unit-of-work"
+path = "crates/libs/unit-of-work"
+package = "unit-of-work"
+message = """
+The unit-of-work library (= @effect-server-utils/unit-of-work) knows nothing of this application \
+and no database driver: the server supplies the TransactionDriver. It may name cqrs (the \
+DeferralSink), unit-of-work-core (whose vocabulary it re-exports) and a runtime. uuid names the \
+envelope id of a durable outbox row."""
+workspace = ["cqrs", "unit-of-work-core"]
+external = ["serde", "serde_json", "thiserror", "tokio", "futures", "tracing", "async-trait", "uuid"]
+dev_external = ["pretty_assertions"]
+probe = { path = "crates/libs/unit-of-work", dependency = "database" }
+
+[[crate]]
+id = "lib-authz"
+path = "crates/libs/authz"
+package = "authz"
+message = """
+The authz library (= @effect-server-utils/authz) is a DSL over checks and resolvers; it knows \
+nothing of this application's caller, actions or modules — those are declared by the host in \
+platform-infra."""
+external = ["thiserror", "tokio", "futures", "tracing"]
+dev_external = ["pretty_assertions"]
+probe = { path = "crates/libs/authz", dependency = "kernel" }
+
+[[crate]]
+id = "lib-cqrs-core"
+path = "crates/libs/cqrs-core"
+package = "cqrs-core"
+message = """
+cqrs-core is the domain-safe half of cqrs (= the `domain-event.ts` re-export of globals/application/ddd): \
+the Event trait, Defect and Failure, which a domain crate may name. It depends on std, serde and \
+thiserror only — no runtime, no bus, no tracing — so naming it can never pull an adapter into the \
+domain."""
+external = ["serde", "thiserror"]
+probe = { path = "crates/libs/cqrs-core", dependency = "tokio" }
+
+
+[[crate]]
+id = "lib-unit-of-work-core"
+path = "crates/libs/unit-of-work-core"
+package = "unit-of-work-core"
+message = """
+unit-of-work-core is the domain-safe half of unit-of-work (= the `persistence-unavailable.ts` \
+re-export): PersistenceUnavailable and the failure vocabulary a repository port returns. It depends \
+on std, serde and thiserror only, and on cqrs-core at most."""
+external = ["serde", "thiserror"]
+probe = { path = "crates/libs/unit-of-work-core", dependency = "cqrs" }
+
+
+[[crate]]
+id = "database"
+path = "crates/database"
+package = "database"
+message = """
+database is the only crate that names the Postgres driver and its \
+pool. It knows no module and no HTTP: everything else speaks its client and row-decoding helpers. \
+bytes is the driver's parameter-encoding buffer (ToSql) and url parses DATABASE_URL into the pool \
+config — both are the driver's own vocabulary, not a new concern. cqrs-core and unit-of-work-core \
+(serde + thiserror only) name the Failure and PersistenceUnavailable that translate_database_errors \
+turns a DatabaseFailure into, so a query in an application crate translates without platform-infra. \
+In a Worker (wasm32) deadpool's generic pool holds the clients the platform connects (ADR-0043)."""
+workspace = ["cqrs-core", "unit-of-work-core"]
+external = [
+  "tokio-postgres",
+  "deadpool-postgres",
+  "deadpool",
+  "tokio-postgres-rustls",
+  "rustls",
+  "webpki-roots",
+  "bytes",
+  "url",
+  "serde",
+  "serde_json",
+  "thiserror",
+  "uuid",
+  "time",
+  "tokio",
+]
+dev_external = ["pretty_assertions"]
+probe = { path = "crates/database", dependency = "axum" }
+
+[[crate]]
+id = "contracts"
+path = "crates/contracts"
+package = "contracts"
+message = """
+contracts mirrors packages/contracts: wire types and error encodings, depended on by everything \
+that speaks HTTP. It is the root of the graph — anything it named would become a dependency of \
+every crate — so it names only serde-level externals."""
+external = ["serde", "serde_json", "thiserror", "uuid", "time"]
+dev_external = ["pretty_assertions"]
+probe = { path = "crates/contracts", dependency = "database" }
+
+[[crate]]
+id = "platform-infra"
+path = "crates/platform-infra"
+package = "platform-infra"
+message = """
+platform-infra (= globals/infrastructure) holds the shared adapters and framework glue a \
+composition root wires. It names the kernel, the libraries, database and contracts, and the \
+runtime/HTTP/telemetry/crypto externals — never a module: a module is reached through app."""
+workspace = ["kernel", "cqrs", "unit-of-work", "authz", "database", "contracts"]
+external = [
+  "axum",
+  "tower",
+  "tokio",
+  "futures",
+  "cookie",
+  "serde",
+  "serde_json",
+  "thiserror",
+  "uuid",
+  "time",
+  "async-trait",
+  "tracing",
+  "tracing-subscriber",
+  "tracing-opentelemetry",
+  "opentelemetry",
+  "opentelemetry_sdk",
+  "opentelemetry-otlp",
+  "hmac",
+  "sha2",
+  "subtle",
+  "base64",
+  "rand",
+  "reqwest",
+  "url",
+]
+dev_external = ["pretty_assertions"]
+probe = { path = "crates/platform-infra", dependency = "todos-domain" }
+
+[[crate]]
+id = "app"
+path = "crates/app"
+package = "app"
+message = """
+app is the composition of every module (= application-modules.ts + cqrs-runtime.ts): it names \
+each module through its -module crate and the platform pieces — never a module's inner crates."""
+workspace = ["*-module", "platform-infra", "kernel", "cqrs", "authz", "database"]
+external = ["axum", "tokio", "thiserror", "async-trait"]
+dev_workspace = ["test-support"]
+dev_external = ["pretty_assertions"]
+probe = { path = "crates/app", dependency = "todos-application" }
+
+[[crate]]
+id = "platform-worker"
+path = "crates/platform-worker"
+package = "platform-worker"
+message = """
+platform-worker is the production entrypoint, a Cloudflare Worker (ADR-0043): workers-rs serving \
+app's router, the queue consumer and the crons, one application per invocation. It names app, \
+platform-infra, jobs, database, cqrs (the envelope a queue carries) and the driver, since it opens \
+the connections the database crate pools inside a Worker — never a module directly."""
+workspace = ["app", "platform-infra", "jobs", "database", "cqrs"]
+external = [
+  "worker", "tokio-postgres", "axum", "http", "http-body-util", "tower-service", "async-trait", "futures",
+  "serde_json", "tracing", "tracing-subscriber", "getrandom", "time", "uuid", "url",
+]
+probe = { path = "crates/platform-worker", dependency = "todos-module" }
+
+[[crate]]
+id = "test-support"
+path = "crates/test-support"
+package = "test-support"
+message = """
+test-support (= server test-utils) is the third composition root: it builds the application the \
+way app does, so it names -module crates, app and the platform — never a module's inner crates. \
+A fake one module's tests need lives in that module."""
+workspace = ["*-module", "app", "platform-infra", "database", "contracts", "kernel", "cqrs", "unit-of-work"]
+external = ["axum", "tower", "tokio", "serde", "serde_json", "async-trait", "uuid", "time"]
+dev_external = ["pretty_assertions"]
+probe = { path = "crates/test-support", dependency = "todos-domain" }
+
+[[crate]]
+id = "jobs"
+path = "crates/jobs"
+package = "jobs"
+message = """
+jobs are cron functions over the database: they name database and the kernel, and \
+run under the Worker's scheduled handler — never a module."""
+workspace = ["database"]
+external = ["tracing"]
+dev_external = ["pretty_assertions", "tokio"]
+probe = { path = "crates/jobs", dependency = "axum" }
+
+[[crate]]
+id = "xtask"
+path = "xtask"
+package = "xtask"
+message = """
+xtask checks the repository; it is not part of the application, so it names no workspace crate."""
+external = ["cargo_metadata", "globset", "proc-macro2", "regex", "serde", "syn", "toml", "walkdir"]
+dev_external = ["pretty_assertions"]
+probe = { path = "xtask", dependency = "kernel" }
+
+# ─── crate-level checks ──────────────────────────────────────────────────────────────────────
+
+[[crate_check]]
+id = "workspace-forbids-unsafe"
+check = "workspace-forbids-unsafe"
+message = """
+The root Cargo.toml's [workspace.lints.rust] sets unsafe_code = "forbid", which every member \
+inherits (lints-workspace) — the compile-time half of the no-unsafe rule. Do not weaken it to deny \
+or warn: forbid is the only level an inner #[allow] cannot undo."""
+probe = { path = "crates/kernel" }
+
+[[crate_check]]
+id = "crate-kind-declared"
+check = "declared-kind"
+message = """
+Every workspace crate sits at a path a [[crate]] kind in crates/architecture.toml declares, so its \
+dependencies are an allowlist someone wrote. A new kind of crate is a deliberate entry there — \
+with its allowlist and a probe — not a gap nobody noticed."""
+probe = { path = "crates/modules/todos/zz_extra" }
+
+[[crate_check]]
+id = "workspace-member"
+check = "workspace-member"
+message = """
+Every Cargo.toml under crates/ (and xtask/) is a workspace member, or cargo builds, lints and \
+tests it nowhere. List it in the root Cargo.toml's members (a glob already covers \
+crates/libs/* and crates/modules/*/*); never add an `exclude` that swallows a member glob."""
+probe = { path = "crates/zz_stray" }
+
+[[crate_check]]
+id = "no-renamed-workspace-deps"
+check = "no-renamed-workspace-deps"
+message = """
+Take a workspace crate under its own name. A `package = ` rename changes the path every [[uses]] \
+rule reads (`todos_domain::…`), so a renamed dependency walks past them unseen."""
+probe = { path = "crates/modules/todos/application", dependency = "todos-domain" }
+
+[[crate_check]]
+id = "lints-workspace"
+check = "lints-workspace"
+message = """
+Every member inherits the workspace lints: add `[lints]\\nworkspace = true` to its Cargo.toml. \
+That is where `unsafe_code = "forbid"` and the clippy denials (unwrap, expect, panic, …) live; a \
+crate without it opts out of all of them."""
+probe = { path = "crates/kernel" }
+
+[[crate_check]]
+id = "forbid-unsafe-code"
+check = "forbid-unsafe"
+message = """
+Every crate root (lib.rs, main.rs, each bin) opens with `#![forbid(unsafe_code)]`. The workspace \
+lint forbids it too; the attribute keeps the guarantee visible in the file and survives a \
+Cargo.toml that drops `[lints]`. There is no unsafe in this workspace, not even in tests."""
+probe = { path = "crates/kernel" }
+
+# ─── layout: what each folder admits (deny-by-default) ───────────────────────────────────────
+# A folder is described by the most literal [[folder]] path that matches it. `files` and
+# `folders` are globs over the child's own name; anything not listed is refused.
+
+[[crate_feature]]
+id = "domain-kernel-without-application"
+crates = "crates/modules/*/domain"
+dependency = "kernel"
+forbid = ["application"]
+message = """
+A domain crate names the kernel's domain-safe half only. The kernel's `application` feature turns on \
+the DomainEventBus alias and the authz host types, which name cqrs and authz — through it a domain \
+would reach the bus that ADR-0007 keeps out of it. Take `kernel` without the feature (and with \
+`default-features = false` if a default turns it on); a use case that needs the bus lives in the \
+application crate."""
+probe = { path = "crates/modules/todos/domain", features = ["application"] }
+
+
+[[folder]]
+id = "modules-root"
+path = "crates/modules"
+message = "crates/modules/ holds one folder per bounded context, named for the module (snake_case), and the README.md that says how to add one."
+files = ["README.md"]
+folders = ["*"]
+probe = "crates/modules/stray.rs"
+
+[[folder]]
+id = "modules-keep"
+path = "crates/modules/.keep"
+message = "crates/modules/.keep/ only holds the README that keeps the workspace member glob matching something."
+files = ["README.md"]
+probe = "crates/modules/.keep/stray.rs"
+
+[[folder]]
+id = "module-root"
+path = "crates/modules/{module}"
+message = """
+A module folder admits only its crates: domain/, application/, infrastructure/, interface/, \
+module/, and — when it has peers — imports/ and exports/ (docs/rust-rewrite/PLAN.md). Feature \
+code belongs inside one of them."""
+files = ["README.md"]
+folders = ["domain", "application", "infrastructure", "interface", "imports", "exports", "module"]
+probe = "crates/modules/todos/helpers/"
+
+[[folder]]
+id = "module-crate"
+path = "crates/modules/{module}/{tier}"
+message = """
+A module crate holds Cargo.toml, an optional README.md and src/. Tests are sibling files inside \
+src/ (`handler_test.rs` beside `handler.rs`), not a tests/ folder."""
+files = ["Cargo.toml", "README.md"]
+folders = ["src"]
+probe = "crates/modules/todos/domain/tests/"
+
+[[folder]]
+id = "domain-src"
+path = "crates/modules/{module}/domain/src"
+message = """
+domain/src/ holds lib.rs, one folder per subdomain (one per aggregate), ports/ and \
+domain_services/. No files beside lib.rs — put the stereotype inside its subdomain folder."""
+files = ["lib.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/domain/src/helpers.rs"
+
+[[folder]]
+id = "domain-subdomain"
+path = "crates/modules/{module}/domain/src/{subdomain}"
+message = """
+A subdomain folder is one aggregate: mod.rs, root.rs (dumb data) + root_ops.rs (free functions), \
+<name>_aggregate.rs / <name>_entity.rs / <name>_value_object.rs + their *_ops.rs, id.rs, \
+errors.rs, events.rs, specification.rs, their *_test.rs siblings and a value_objects/ folder. A \
+free-standing helper is a smell — model it as an op or a specification."""
+files = [
+  "mod.rs", "root.rs", "root_ops.rs", "id.rs", "errors.rs", "events.rs", "specification.rs",
+  "*_aggregate.rs", "*_entity.rs", "*_value_object.rs",
+  "*_aggregate_ops.rs", "*_entity_ops.rs", "*_value_object_ops.rs", "*_test.rs",
+]
+folders = ["value_objects"]
+probe = "crates/modules/todos/domain/src/todo/helpers.rs"
+
+[[folder]]
+id = "domain-value-objects"
+path = "crates/modules/{module}/domain/src/{subdomain}/value_objects"
+message = "value_objects/ admits mod.rs, *_value_object.rs, their *_value_object_ops.rs, specification.rs and tests."
+files = ["mod.rs", "*_value_object.rs", "*_value_object_ops.rs", "specification.rs", "*_test.rs"]
+probe = "crates/modules/todos/domain/src/todo/value_objects/helpers.rs"
+
+[[folder]]
+id = "domain-ports"
+path = "crates/modules/{module}/domain/src/ports"
+message = """
+domain/src/ports/ is a container: mod.rs and the tier folders repositories/ (own datastore), \
+clients/ (third-party systems) and acl/ (other bounded contexts) — ADR-0022."""
+files = ["mod.rs"]
+folders = ["repositories", "clients", "acl"]
+probe = "crates/modules/todos/domain/src/ports/todo_repository.rs"
+
+[[folder]]
+id = "domain-ports-repositories"
+path = "crates/modules/{module}/domain/src/ports/repositories"
+message = "ports/repositories/ holds one <aggregate>_repository.rs trait per aggregate the module persists."
+files = ["mod.rs", "*_repository.rs"]
+probe = "crates/modules/todos/domain/src/ports/repositories/helpers.rs"
+
+[[folder]]
+id = "domain-ports-clients"
+path = "crates/modules/{module}/domain/src/ports/clients"
+message = "ports/clients/ holds one <system>_client.rs trait per third-party system the module talks to."
+files = ["mod.rs", "*_client.rs"]
+probe = "crates/modules/todos/domain/src/ports/clients/helpers.rs"
+
+[[folder]]
+id = "domain-ports-acl"
+path = "crates/modules/{module}/domain/src/ports/acl"
+message = "ports/acl/ holds one <context>_acl.rs trait per other bounded context this module needs an answer from."
+files = ["mod.rs", "*_acl.rs"]
+probe = "crates/modules/todos/domain/src/ports/acl/helpers.rs"
+
+[[folder]]
+id = "domain-services"
+path = "crates/modules/{module}/domain/src/domain_services"
+message = "domain_services/ holds mod.rs and one folder per domain service (ADR-0023)."
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/domain/src/domain_services/helpers.rs"
+
+[[folder]]
+id = "domain-service"
+path = "crates/modules/{module}/domain/src/domain_services/{service}"
+message = """
+A domain service folder holds mod.rs, domain_service.rs (stateless logic no single aggregate \
+owns) and domain_service_test.rs. Logic one aggregate owns belongs on its root_ops.rs."""
+files = ["mod.rs", "domain_service.rs", "domain_service_test.rs"]
+probe = "crates/modules/todos/domain/src/domain_services/credential_hash/helpers.rs"
+
+[[folder]]
+id = "application-src"
+path = "crates/modules/{module}/application/src"
+message = """
+application/src/ holds lib.rs and the use-case tiers commands/, queries/, event_handlers/, \
+sagas/ and policies/ — siblings, each with its own [[uses]] rules. A shared helper here is a \
+smell: domain logic is an aggregate op, trivial logic inlines."""
+files = ["lib.rs"]
+folders = ["commands", "queries", "event_handlers", "sagas", "policies"]
+probe = "crates/modules/todos/application/src/helpers.rs"
+
+[[folder]]
+id = "application-commands"
+path = "crates/modules/{module}/application/src/commands"
+message = "commands/ holds mod.rs and one <verb_noun>/ folder per command."
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/application/src/commands/helpers.rs"
+
+[[folder]]
+id = "application-command"
+path = "crates/modules/{module}/application/src/commands/{concept}"
+message = """
+A command folder holds mod.rs, command.rs (the message: payload, success, failure), handler.rs \
+(one `<verb_noun>_handler`) and handler_test.rs (the use-case test over fakes). Nothing else."""
+files = ["mod.rs", "command.rs", "handler.rs", "handler_test.rs"]
+probe = "crates/modules/todos/application/src/commands/create_todo/helpers.rs"
+
+[[folder]]
+id = "application-queries"
+path = "crates/modules/{module}/application/src/queries"
+message = "queries/ holds mod.rs and one <verb_noun>/ folder per query."
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/application/src/queries/helpers.rs"
+
+[[folder]]
+id = "application-query"
+path = "crates/modules/{module}/application/src/queries/{concept}"
+message = """
+A query folder holds mod.rs, query.rs (or policy_query.rs for a query other modules' policies \
+ask, ADR-0022), handler.rs and handler_integration_test.rs (queries read real SQL)."""
+files = ["mod.rs", "query.rs", "policy_query.rs", "handler.rs", "handler_integration_test.rs"]
+probe = "crates/modules/todos/application/src/queries/find_todo/helpers.rs"
+
+[[folder]]
+id = "application-event-handlers"
+path = "crates/modules/{module}/application/src/event_handlers"
+message = "event_handlers/ holds mod.rs, one folder per reaction, and triggers/."
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/application/src/event_handlers/helpers.rs"
+
+[[folder]]
+id = "application-event-handler"
+path = "crates/modules/{module}/application/src/event_handlers/{concept}"
+message = "An event handler folder holds mod.rs, handler.rs and handler_test.rs."
+files = ["mod.rs", "handler.rs", "handler_test.rs"]
+probe = "crates/modules/todos/application/src/event_handlers/on_todo_created/helpers.rs"
+
+[[folder]]
+id = "application-event-triggers"
+path = "crates/modules/{module}/application/src/event_handlers/triggers"
+message = "event_handlers/triggers/ holds one <publisher>_triggers.rs per upstream publisher, and its tests."
+files = ["mod.rs", "*_triggers.rs", "*_triggers_test.rs"]
+probe = "crates/modules/todos/application/src/event_handlers/triggers/helpers.rs"
+
+[[folder]]
+id = "application-sagas"
+path = "crates/modules/{module}/application/src/sagas"
+message = """
+sagas/ holds mod.rs and one folder per process manager. A saga correlates SEVERAL events over \
+time and compensates; if one event decides the outcome it is an interface/events adapter."""
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/application/src/sagas/helpers.rs"
+
+[[folder]]
+id = "application-saga"
+path = "crates/modules/{module}/application/src/sagas/{concept}"
+message = "A saga folder holds mod.rs, saga.rs and saga_test.rs."
+files = ["mod.rs", "saga.rs", "saga_test.rs"]
+probe = "crates/modules/todos/application/src/sagas/archive_todos/helpers.rs"
+
+[[folder]]
+id = "application-policies"
+path = "crates/modules/{module}/application/src/policies"
+message = """
+policies/ admits mod.rs, policies.rs (the registry), resource_resolver(s).rs and is_*_policy.rs \
+checks, with their tests. There is no policies/public/: cross-module authorization data flows \
+through a domain/ports/acl port (ADR-0022)."""
+files = ["mod.rs", "policies.rs", "resource_resolver.rs", "resource_resolvers.rs", "is_*_policy.rs", "*_test.rs"]
+probe = "crates/modules/todos/application/src/policies/helpers.rs"
+
+[[folder]]
+id = "infrastructure-src"
+path = "crates/modules/{module}/infrastructure/src"
+message = """
+infrastructure/src/ is a container mirroring domain/ports: lib.rs and the adapter tiers \
+repositories/, clients/ and acl/ (ADR-0022). No adapter lives directly here."""
+files = ["lib.rs"]
+folders = ["repositories", "clients", "acl"]
+probe = "crates/modules/todos/infrastructure/src/helpers.rs"
+
+[[folder]]
+id = "infrastructure-repositories"
+path = "crates/modules/{module}/infrastructure/src/repositories"
+message = "repositories/ holds mod.rs and one folder per repository port it implements."
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/infrastructure/src/repositories/helpers.rs"
+
+[[folder]]
+id = "infrastructure-repository"
+path = "crates/modules/{module}/infrastructure/src/repositories/{concept}"
+message = """
+A repository folder holds mod.rs, repository_live.rs, repository_fake.rs, mapper.rs, \
+repository_live_integration_test.rs, and optionally repository_fake_test.rs / mapper_test.rs."""
+files = [
+  "mod.rs", "repository_live.rs", "repository_fake.rs", "mapper.rs",
+  "repository_live_integration_test.rs", "repository_fake_test.rs", "mapper_test.rs",
+]
+probe = "crates/modules/todos/infrastructure/src/repositories/todo/helpers.rs"
+
+[[folder]]
+id = "infrastructure-clients"
+path = "crates/modules/{module}/infrastructure/src/clients"
+message = "clients/ holds mod.rs and one folder per third-party system."
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/infrastructure/src/clients/helpers.rs"
+
+[[folder]]
+id = "infrastructure-client"
+path = "crates/modules/{module}/infrastructure/src/clients/{concept}"
+message = """
+A client folder holds mod.rs, client_live.rs + client_fake.rs (behind a ports/clients port) or a \
+self-contained client.rs, *_email.rs templates, and their tests."""
+files = ["mod.rs", "client.rs", "client_live.rs", "client_fake.rs", "*_email.rs", "*_test.rs"]
+probe = "crates/modules/todos/infrastructure/src/clients/mailer/helpers.rs"
+
+[[folder]]
+id = "infrastructure-acls"
+path = "crates/modules/{module}/infrastructure/src/acl"
+message = "acl/ holds mod.rs and one folder per ACL port it implements."
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/infrastructure/src/acl/helpers.rs"
+
+[[folder]]
+id = "infrastructure-acl"
+path = "crates/modules/{module}/infrastructure/src/acl/{concept}"
+message = "An ACL adapter folder holds mod.rs, acl_live.rs, acl_fake.rs and acl_live_test.rs."
+files = ["mod.rs", "acl_live.rs", "acl_fake.rs", "acl_live_test.rs"]
+probe = "crates/modules/todos/infrastructure/src/acl/user/helpers.rs"
+
+[[folder]]
+id = "interface-src"
+path = "crates/modules/{module}/interface/src"
+message = """
+interface/src/ is a container: lib.rs and one folder per inbound protocol — http/, cli/ and \
+events/ (ADR-0013, ADR-0007)."""
+files = ["lib.rs"]
+folders = ["http", "cli", "events"]
+probe = "crates/modules/todos/interface/src/helpers.rs"
+
+[[folder]]
+id = "interface-protocol"
+path = "crates/modules/{module}/interface/src/{protocol}"
+message = """
+http/ and cli/ hold mod.rs, endpoint_groups.rs (the module's Router and route table), pure leaf \
+<name>_util.rs helpers with their <name>_util_test.rs, and one folder per endpoint."""
+files = ["mod.rs", "endpoint_groups.rs", "*_util.rs", "*_util_test.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/interface/src/http/helpers.rs"
+
+[[folder]]
+id = "interface-endpoint"
+path = "crates/modules/{module}/interface/src/{protocol}/{concept}"
+message = """
+An endpoint folder holds mod.rs, endpoint.rs and endpoint_integration_test.rs (or, for the OIDC \
+login/logout flows only, endpoint_test.rs with a header naming where coverage lives)."""
+files = ["mod.rs", "endpoint.rs", "endpoint_integration_test.rs", "endpoint_test.rs"]
+probe = "crates/modules/todos/interface/src/http/create_todo/helpers.rs"
+
+[[folder]]
+id = "interface-events"
+path = "crates/modules/{module}/interface/src/events"
+message = "events/ holds mod.rs and one folder per upstream module whose domain events this module consumes."
+files = ["mod.rs"]
+folders = ["*"]
+probe = "crates/modules/todos/interface/src/events/helpers.rs"
+
+[[folder]]
+id = "interface-event-adapter"
+path = "crates/modules/{module}/interface/src/events/{publisher}"
+message = "An event adapter folder holds mod.rs, event_adapter.rs, event_adapter_test.rs and optionally event_adapter_integration_test.rs."
+files = ["mod.rs", "event_adapter.rs", "event_adapter_test.rs", "event_adapter_integration_test.rs"]
+probe = "crates/modules/todos/interface/src/events/user/helpers.rs"
+
+[[folder]]
+id = "imports-src"
+path = "crates/modules/{module}/imports/src"
+message = "imports/src/ holds lib.rs alone: the inventory of what this module takes from its peers."
+files = ["lib.rs"]
+probe = "crates/modules/todos/imports/src/helpers.rs"
+
+[[folder]]
+id = "exports-src"
+path = "crates/modules/{module}/exports/src"
+message = "exports/src/ holds lib.rs alone: one `pub mod <module>_access_*` per grant."
+files = ["lib.rs"]
+probe = "crates/modules/user/exports/src/helpers.rs"
+
+[[folder]]
+id = "module-src"
+path = "crates/modules/{module}/module/src"
+message = """
+module/src/ holds the wiring files only, each named for the plane it serves: module.rs, \
+command_handlers.rs, query_handlers.rs, platform.rs, event_span_attributes.rs, and tests."""
+files = ["lib.rs", "module.rs", "command_handlers.rs", "query_handlers.rs", "platform.rs", "event_span_attributes.rs", "*_test.rs"]
+probe = "crates/modules/todos/module/src/helpers.rs"
+
+# ─── the module tree ─────────────────────────────────────────────────────────────────────────
+
+[[mod_tree]]
+id = "declared-modules"
+check = "declared"
+paths = ["crates/modules/{module}/*/src/**"]
+message = """
+Every source file is declared by the mod.rs (or lib.rs) beside it — `mod handler;` — and every \
+folder by its parent's. A file nothing declares is never compiled, so its tests never run and its \
+rules check dead code. Declare it, or delete it."""
+probe = { path = "crates/modules/todos/domain/src/todo/zz_orphan.rs" }
+
+[[mod_tree]]
+id = "test-modules-are-cfg-test"
+check = "tests-are-cfg-test"
+paths = ["crates/modules/{module}/*/src/**"]
+message = """
+A *_test module is declared `#[cfg(test)] mod x_test;`, so test code (and the unwraps clippy \
+allows there) never compiles into the library."""
+probe = { path = "crates/modules/todos/domain/src/todo/mod.rs", source = "pub mod root;\nmod root_ops_test;\n" }
+
+# ─── parity: what a file owes ────────────────────────────────────────────────────────────────
+# Templates use the selector's captures plus `{dir}`, the file's own folder.
+
+[[requires]]
+id = "root-ops-test"
+files = ["crates/modules/{module}/domain/src/{subdomain}/root_ops.rs"]
+requires = ["{dir}/root_ops_test.rs"]
+message = """
+An aggregate's root_ops.rs owns its invariants, so it owes root_ops_test.rs beside it, declared \
+`#[cfg(test)] mod root_ops_test;` in mod.rs. (root.rs is dumb data and owes nothing.)"""
+probe = { path = "crates/modules/todos/domain/src/zz_probe/root_ops.rs" }
+
+[[requires]]
+id = "events-test"
+files = ["crates/modules/{module}/domain/src/**/events.rs"]
+requires = ["{dir}/events_test.rs"]
+message = """
+An event's JSON is a durable contract: an after-commit subscription stores it in \
+platform.event_outbox and a later deploy decodes it. events.rs owes events_test.rs beside it, \
+round-tripping every event against the TypeScript payload shape (`_tag` plus camelCase fields)."""
+probe = { path = "crates/modules/todos/domain/src/zz_probe/events.rs" }
+
+[[requires]]
+id = "specification-test"
+files = ["crates/modules/{module}/domain/src/**/specification.rs"]
+requires = ["{dir}/specification_test.rs"]
+message = "A specification is a named domain predicate; it owes specification_test.rs beside it."
+probe = { path = "crates/modules/todos/domain/src/zz_probe/specification.rs" }
+
+[[requires]]
+id = "constituent-ops-test"
+files = ["crates/modules/{module}/domain/src/**/{base}_ops.rs"]
+except = ["**/root_ops.rs"]
+requires = ["{dir}/{base}_ops_test.rs"]
+message = """
+A constituent ops file (*_entity_ops.rs, *_aggregate_ops.rs, *_value_object_ops.rs) is invariant \
+logic; it owes its *_ops_test.rs beside it."""
+probe = { path = "crates/modules/todos/domain/src/todo/zz_probe_value_object_ops.rs" }
+
+[[requires]]
+id = "domain-service-test"
+files = ["crates/modules/{module}/domain/src/domain_services/{service}/domain_service.rs"]
+requires = ["{dir}/domain_service_test.rs"]
+message = "A domain service is real domain logic (ADR-0023); it owes domain_service_test.rs beside it."
+probe = { path = "crates/modules/todos/domain/src/domain_services/zz_probe/domain_service.rs" }
+
+[[requires]]
+id = "command-handler-test"
+files = ["crates/modules/{module}/application/src/commands/{concept}/handler.rs"]
+requires = ["{dir}/handler_test.rs"]
+message = "Every command handler owes handler_test.rs: a use-case test over the repository fakes, the recording bus and the pass-through unit of work."
+probe = { path = "crates/modules/todos/application/src/commands/zz_probe/handler.rs" }
+
+[[requires]]
+id = "event-handler-test"
+files = ["crates/modules/{module}/application/src/event_handlers/{concept}/handler.rs"]
+requires = ["{dir}/handler_test.rs"]
+message = "Every event handler owes handler_test.rs beside it."
+probe = { path = "crates/modules/todos/application/src/event_handlers/zz_probe/handler.rs" }
+
+[[requires]]
+id = "query-handler-integration-test"
+files = ["crates/modules/{module}/application/src/queries/{concept}/handler.rs"]
+requires = ["{dir}/handler_integration_test.rs"]
+message = """
+A query reads real SQL, so its parity is handler_integration_test.rs against Postgres, seeded \
+through the live repository — not a unit test over a fake."""
+probe = { path = "crates/modules/todos/application/src/queries/zz_probe/handler.rs" }
+
+[[requires]]
+id = "saga-test"
+files = ["crates/modules/{module}/application/src/sagas/{concept}/saga.rs"]
+requires = ["{dir}/saga_test.rs"]
+message = "A saga's whole value is behaviour across events over time, which nothing else covers; it owes saga_test.rs."
+probe = { path = "crates/modules/todos/application/src/sagas/zz_probe/saga.rs" }
+
+[[requires]]
+id = "endpoint-integration-test"
+files = ["crates/modules/{module}/interface/src/{protocol}/{concept}/endpoint.rs"]
+except = ["crates/modules/*/interface/src/*/login/endpoint.rs", "crates/modules/*/interface/src/*/logout/endpoint.rs"]
+requires = ["{dir}/endpoint_integration_test.rs"]
+message = """
+Every endpoint owes endpoint_integration_test.rs, which drives the real HTTP layer against a live \
+database through the test server (ADR-0013). login/logout are the two named exemptions."""
+probe = { path = "crates/modules/todos/interface/src/http/zz_probe/endpoint.rs" }
+
+[[requires]]
+id = "login-logout-endpoint-unit-token"
+files = ["crates/modules/{module}/interface/src/*/login/endpoint.rs", "crates/modules/{module}/interface/src/*/logout/endpoint.rs"]
+requires = ["{dir}/endpoint_test.rs"]
+header_mentions = "coverage"
+message = """
+The OIDC login/logout endpoints need a live IdP for their happy path, so they carry an \
+endpoint_test.rs unit token instead, opening with a `//` comment naming where their coverage \
+lives (Playwright, the session repository integration test)."""
+probe = { path = "crates/modules/todos/interface/src/http/logout/endpoint.rs" }
+
+[[requires]]
+id = "util-test"
+files = ["crates/modules/{module}/interface/src/{protocol}/{name}_util.rs"]
+requires = ["{dir}/{name}_util_test.rs"]
+message = "An interface *_util.rs is a pure leaf helper (ADR-0023); its *_util_test.rs is the anti-drift guard that justifies the extraction."
+probe = { path = "crates/modules/todos/interface/src/http/zz_probe_util.rs" }
+
+[[requires]]
+id = "event-adapter-test"
+files = ["crates/modules/{module}/interface/src/events/{publisher}/event_adapter.rs"]
+requires = ["{dir}/event_adapter_test.rs"]
+message = "Every event adapter owes event_adapter_test.rs beside it (ADR-0007 ACL)."
+probe = { path = "crates/modules/todos/interface/src/events/zz_probe/event_adapter.rs" }
+
+[[requires]]
+id = "repository-port-adapters"
+files = ["crates/modules/{module}/domain/src/ports/repositories/{base}_repository.rs"]
+requires = [
+  "crates/modules/{module}/infrastructure/src/repositories/{base}/repository_live.rs",
+  "crates/modules/{module}/infrastructure/src/repositories/{base}/repository_fake.rs",
+  "crates/modules/{module}/infrastructure/src/repositories/{base}/repository_live_integration_test.rs",
+]
+message = """
+A repository port owes its infrastructure trio in infrastructure/src/repositories/<base>/: \
+repository_live.rs, repository_fake.rs and repository_live_integration_test.rs. Parity is \
+anchored on the port, so port and adapters share the base name."""
+probe = { path = "crates/modules/todos/domain/src/ports/repositories/zz_probe_repository.rs" }
+
+[[requires]]
+id = "client-port-adapters"
+files = ["crates/modules/{module}/domain/src/ports/clients/{base}_client.rs"]
+requires = [
+  "crates/modules/{module}/infrastructure/src/clients/{base}/client_live.rs",
+  "crates/modules/{module}/infrastructure/src/clients/{base}/client_fake.rs",
+  "crates/modules/{module}/infrastructure/src/clients/{base}/client_live_test.rs",
+]
+message = """
+A client port owes client_live.rs, client_fake.rs and client_live_test.rs in \
+infrastructure/src/clients/<base>/. (A self-contained client.rs with no port owes nothing.)"""
+probe = { path = "crates/modules/todos/domain/src/ports/clients/zz_probe_client.rs" }
+
+[[requires]]
+id = "acl-port-adapters"
+files = ["crates/modules/{module}/domain/src/ports/acl/{base}_acl.rs"]
+requires = [
+  "crates/modules/{module}/infrastructure/src/acl/{base}/acl_live.rs",
+  "crates/modules/{module}/infrastructure/src/acl/{base}/acl_fake.rs",
+  "crates/modules/{module}/infrastructure/src/acl/{base}/acl_live_test.rs",
+]
+message = "An ACL port owes acl_live.rs, acl_fake.rs and acl_live_test.rs in infrastructure/src/acl/<base>/."
+probe = { path = "crates/modules/todos/domain/src/ports/acl/zz_probe_acl.rs" }
+
+[[requires]]
+id = "test-has-subject"
+files = ["crates/modules/{module}/**/{base}_test.rs"]
+except = ["**/*_integration_test.rs"]
+requires = ["{dir}/{base}.rs"]
+message = """
+A test is named for the file it tests — handler_test.rs beside handler.rs. A test with no \
+subject is either misnamed or testing something that moved; rename it or move it beside its \
+subject."""
+probe = { path = "crates/modules/todos/domain/src/todo/zz_probe_test.rs" }
+
+[[requires]]
+id = "integration-test-has-subject"
+files = ["crates/modules/{module}/**/{base}_integration_test.rs"]
+requires = ["{dir}/{base}.rs"]
+message = "An integration test is named for the file it tests — handler_integration_test.rs beside handler.rs."
+probe = { path = "crates/modules/todos/application/src/queries/find_todo/zz_probe_integration_test.rs" }
+
+# ─── naming ──────────────────────────────────────────────────────────────────────────────────
+
+[[naming]]
+id = "snake-case"
+check = "snake-case"
+paths = ["crates/modules/{module}", "crates/modules/{module}/*/src/**"]
+except = ["crates/modules/.keep", "crates/modules/.keep/**"]
+message = """
+Module folders, concept folders and source files are snake_case (`create_todo/`, \
+`todo_repository.rs`): folder = concept, file = stereotype, because a Rust module name cannot \
+carry ADR-0024's dots."""
+probe = { path = "crates/modules/todos/application/src/commands/createTodo/" }
+
+[[naming]]
+id = "root-named-for-subdomain"
+check = "declares"
+paths = ["crates/modules/{module}/domain/src/{subdomain}/root.rs"]
+name = "{subdomain|pascal}Root"
+message = """
+A subdomain folder is one aggregate, so its root.rs declares `pub struct <Subdomain>Root` — \
+todo/root.rs holds TodoRoot. A root named anything else means the folder holds two aggregates, or \
+the wrong one."""
+probe = { path = "crates/modules/todos/domain/src/todo/root.rs", source = "pub struct Todo;\n" }
+
+# ─── surface: what a file may export ─────────────────────────────────────────────────────────
+
+[[surface]]
+id = "one-handler-per-file"
+check = "one-handler"
+paths = [
+  "crates/modules/{module}/application/src/commands/{concept}/handler.rs",
+  "crates/modules/{module}/application/src/queries/{concept}/handler.rs",
+  "crates/modules/{module}/application/src/event_handlers/{concept}/handler.rs",
+]
+name = "{concept}_handler"
+message = """
+A handler file exports exactly one `pub fn <concept>_handler` (ADR-0024), named for its folder so \
+the span label and the file agree. A second handler is a second use case that wants its own \
+folder; a private helper stays private."""
+probe = { path = "crates/modules/todos/application/src/commands/create_todo/handler.rs", source = "pub fn create_todo_handler() {}\npub fn other_handler() {}\n" }
+
+[[surface]]
+id = "exports-declare-grants-only"
+check = "modules-only"
+paths = ["crates/modules/{module}/exports/src/lib.rs"]
+name = "^{module}(_[a-z]+)*_access_(queries|commands|domain_events|errors)$"
+message = """
+The peer surface declares only `pub mod <module>[_<consumer>]_access_{queries,commands,domain_events,errors}` \
+(a consumer qualifier like `user_sign_in_access_queries` names a second subset) — one shape across every module, so a consumer's `use` line says which context it reaches and \
+whether it asks, tells or listens. Collect each grant inside its module; nothing is re-exported \
+loose at the crate root."""
+probe = { path = "crates/modules/user/exports/src/lib.rs", source = "#![forbid(unsafe_code)]\npub mod zz_peer_queries {}\n" }
+
+[[surface]]
+id = "ports-declare-types-only"
+check = "declarations-only"
+paths = ["crates/modules/{module}/domain/src/ports/**"]
+message = """
+A port declares a shape: traits, the types they speak, and `use`/`mod`. A fn, const, static or \
+impl here is an implementation, which belongs behind the port in infrastructure; a helper over \
+the port's input is a domain service or an aggregate op."""
+probe = { path = "crates/modules/todos/domain/src/ports/acl/user_acl.rs", source = "pub fn helper() {}\n" }
+
+[[surface]]
+id = "repository-vocabulary"
+check = "trait-methods"
+paths = ["crates/modules/{module}/domain/src/ports/repositories/*_repository.rs"]
+allow = [
+  "find_one", "find_many", "insert_one", "insert_many", "update_one", "update_many",
+  "delete_one", "delete_many", "upsert_one", "upsert_many",
+]
+message = """
+A repository port speaks the dumb-persistence vocabulary (ADR-0005): find_one/find_many taking a \
+specification, and insert/update/delete/upsert _one/_many. A keyed finder is a specification the \
+caller composes; a domain verb belongs on the aggregate, with the use case persisting the result."""
+probe = { path = "crates/modules/todos/domain/src/ports/repositories/todo_repository.rs", source = "pub trait TodoRepository { fn find_by_email(&self); }\n" }
+
+[[surface]]
+id = "platform-reexports-only"
+check = "reexports-only"
+paths = ["crates/modules/{module}/module/src/platform.rs"]
+message = """
+platform.rs is the surface the module publishes to the composition roots: it re-exports with \
+`pub use` and declares nothing. Move a declaration into the file that owns it."""
+probe = { path = "crates/modules/todos/module/src/platform.rs", source = "pub fn build() {}\n" }
+
+# ─── members: banned calls and declarations ──────────────────────────────────────────────────
+
+[[members]]
+id = "no-unsafe-code"
+check = "no-unsafe"
+paths = ["crates/**", "xtask/src/**"]
+message = """
+No `unsafe`, ever (ADR-0041): not a block, fn, impl, trait or extern, not in a test, not inside a \
+macro. The workspace lint forbids it at compile time and every crate root repeats \
+#![forbid(unsafe_code)]; this rule reads every file, so a crate that dropped both is still caught."""
+probe = { path = "crates/platform-worker/src/lib.rs", source = "#![forbid(unsafe_code)]\npub fn f() { unsafe {} }\n" }
+
+[[members]]
+id = "domain-no-panics"
+check = "banned-calls"
+paths = ["crates/modules/{module}/domain/src/**"]
+methods = ["unwrap", "expect", "unwrap_err", "expect_err", "unwrap_unchecked"]
+macros = ["panic", "unreachable", "todo", "unimplemented", "assert", "assert_eq", "assert_ne", "dbg"]
+message = """
+Domain code returns `Result<Outcome, DomainError>`; it never panics. An invariant that can fail is \
+a typed error the op returns; one that cannot is expressed in the types. (Tests may unwrap; this \
+rule cannot be `#[allow]`ed away like clippy's.)"""
+probe = { path = "crates/modules/todos/domain/src/todo/root_ops.rs", source = "pub fn create(x: Option<u8>) -> u8 { x.unwrap() }\n" }
+
+[[members]]
+id = "module-code-no-panics"
+check = "banned-calls"
+paths = [
+  "crates/modules/{module}/application/src/**",
+  "crates/modules/{module}/infrastructure/src/**",
+  "crates/modules/{module}/interface/src/**",
+]
+methods = ["unwrap", "expect", "unwrap_err", "expect_err", "unwrap_unchecked"]
+macros = ["panic", "unreachable", "todo", "unimplemented", "assert", "assert_eq", "assert_ne", "dbg"]
+message = """
+A module's use cases and adapters return their failures; they never panic. In the Worker a panic \
+aborts the instance and every request in flight on it (ADR-0043), and cqrs' catch_unwind cannot \
+turn it into the dispatch's defect there. A failure is a typed error, or a Defect the bus carries. \
+(Tests may unwrap; this rule cannot be `#[allow]`ed away like clippy's.)"""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "pub fn find(x: Option<u8>) -> u8 { x.expect(\"present\") }\n" }
+
+[[members]]
+id = "domain-is-synchronous"
+check = "no-async"
+paths = ["crates/modules/{module}/domain/src/**"]
+except = ["crates/modules/*/domain/src/ports/**"]
+message = """
+The functional core does no I/O, so nothing in it is async: ops, specifications and domain \
+services are plain functions over data, with time and randomness passed in. Only a port trait \
+(domain/src/ports/) is async, because its adapter does the I/O."""
+probe = { path = "crates/modules/todos/domain/src/todo/root_ops.rs", source = "pub async fn create() {}\n" }
+
+# ─── uses: what a tier's source may name (the intra-crate import rules) ──────────────────────
+# Every `use` leaf and every qualified path, with aliases and self/super resolved; a path is
+# refused when a `deny` matches and no `allow` does. Test files are exempt unless
+# include_tests = true.
+
+[[uses]]
+id = "queries-read-models-only"
+from = ["crates/modules/{module}/application/src/queries/**"]
+deny = ["{module}_domain::**", "crate::commands::**", "crate::event_handlers::**", "crate::sagas::**", "crate::policies::**"]
+allow = ["{module}_domain::*::id::**", "{module}_domain::ports::acl::**"]
+message = """
+A query builds its own read model from SQL through `database` and never crosses the write-side \
+consistency boundary. From its domain it takes only branded ids (<subdomain>::id) and ACL ports \
+(ports::acl, since cross-schema SQL is banned). Roots, root_ops, repositories, specifications, \
+events and errors are off-limits; read-side errors live in query.rs."""
+probe = { path = "crates/modules/todos/application/src/queries/find_todo/handler.rs", source = "use todos_domain::todo::root_ops;\npub fn find_todo_handler() {}\n" }
+
+[[uses]]
+id = "commands-no-database"
+from = ["crates/modules/{module}/application/src/commands/**"]
+deny = ["database::**", "contracts::**", "crate::queries::**", "crate::event_handlers::**", "crate::sagas::**", "crate::policies::**"]
+message = """
+A command persists through its domain's repository port inside with_unit_of_work, never through \
+`database`; its failure channel names domain errors, which the endpoint maps to contract errors \
+(ADR-0004). It names no query, event handler, saga or policy."""
+probe = { path = "crates/modules/todos/application/src/commands/create_todo/handler.rs", source = "use database::Database;\npub fn create_todo_handler() {}\n" }
+
+[[uses]]
+id = "event-handlers-like-commands"
+from = ["crates/modules/{module}/application/src/event_handlers/**"]
+deny = ["database::**", "contracts::**", "crate::queries::**", "crate::sagas::**", "crate::policies::**", "crate::commands::**"]
+allow = ["crate::commands::*::command::**"]
+message = """
+An event handler is a write-side use case triggered by an event (ADR-0007): its dependency shape \
+is a command's — its domain, the libraries and its own commands' messages (commands::<x>::command), \
+never a handler, a query or `database`."""
+probe = { path = "crates/modules/todos/application/src/event_handlers/on_todo_created/handler.rs", source = "use crate::commands::create_todo::handler::create_todo_handler;\npub fn on_todo_created_handler() {}\n" }
+
+[[uses]]
+id = "sagas-bus-only"
+from = ["crates/modules/{module}/application/src/sagas/**"]
+deny = ["database::**", "unit_of_work::**", "{module}_domain::**", "crate::**"]
+allow = ["{module}_domain::*::events::**", "{module}_domain::*::id::**", "crate::commands::*::command::**", "crate::sagas::**"]
+message = """
+A saga is bus-only: its own events and ids, its own commands' messages and cqrs. It runs on its \
+own task with no publisher transaction to inherit, so a repository call or a unit of work here \
+would write outside every consistency boundary."""
+probe = { path = "crates/modules/todos/application/src/sagas/archive_todos/saga.rs", source = "use todos_domain::ports::repositories::todo_repository::TodoRepository;\n" }
+
+[[uses]]
+id = "policies-read-models-only"
+from = ["crates/modules/{module}/application/src/policies/**"]
+deny = ["{module}_domain::**", "crate::commands::**", "crate::event_handlers::**", "crate::sagas::**"]
+allow = ["{module}_domain::*::id::**", "{module}_domain::ports::acl::**"]
+message = """
+A policy reads read models only — never a root, a repository or a specification (ADR-0021). Own \
+data comes from dispatching this module's own query; foreign data from its ports::acl port. A \
+check takes its data source as an argument."""
+probe = { path = "crates/modules/todos/application/src/policies/is_todo_owner_policy.rs", source = "use todos_domain::todo::root::TodoRoot;\n" }
+
+[[uses]]
+id = "infrastructure-imports-only-in-acl"
+from = ["crates/modules/{module}/infrastructure/src/**"]
+from_not = ["crates/modules/*/infrastructure/src/acl/**"]
+deny = ["{module}_imports::**", "{module}_application::**"]
+message = """
+Only an ACL adapter (infrastructure/src/acl/) is an anti-corruption seam: it alone names the \
+-imports crate (another module's published vocabulary) and its own application's messages. A \
+repository or client reaching for either is a miscategorised ACL."""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "use todos_imports::user_access_queries;\n" }
+
+[[uses]]
+id = "repositories-dumb-persistence"
+from = ["crates/modules/{module}/infrastructure/src/repositories/**"]
+deny = ["cqrs::**", "unit_of_work::**", "crate::clients::**", "crate::acl::**"]
+message = """
+A repository is dumb persistence (ADR-0005): it maps rows to aggregates and back. It names no \
+bus, opens no unit of work and calls no client or ACL adapter — the use case decides what the rows \
+mean, when they commit and what else to ask."""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "use cqrs::CommandBus;\n" }
+
+[[uses]]
+id = "interface-imports-only-in-events"
+from = ["crates/modules/{module}/interface/src/**"]
+from_not = ["crates/modules/*/interface/src/events/**"]
+deny = ["{module}_imports::**"]
+message = """
+Only an inbound event adapter (interface/src/events/) names the -imports crate: the foreign \
+event stops there, translated into a command this module understands. An endpoint depends on \
+this module's own use cases."""
+probe = { path = "crates/modules/todos/interface/src/http/create_todo/endpoint.rs", source = "use todos_imports::user_access_domain_events;\n" }
+
+[[uses]]
+id = "endpoints-reach-use-cases"
+from = ["crates/modules/{module}/interface/src/http/**", "crates/modules/{module}/interface/src/cli/**"]
+from_not = ["crates/modules/*/interface/src/*/endpoint_groups.rs"]
+deny = [
+  "{module}_domain::**", "{module}_infrastructure::**", "database::**",
+  "platform_infra::database::**", "platform_infra::events::**", "platform_infra::email::**",
+  "platform_infra::cqrs_runtime::**",
+]
+allow = ["{module}_domain::*::id::**", "{module}_domain::*::errors::**"]
+message = """
+An endpoint translates the wire into a use case: it dispatches its module's commands and queries \
+and maps their domain errors to contract errors. It names domain ids and errors only — never a \
+root, a repository, `database` or platform-infra's persistence, events, mail or bus runtime — \
+and nothing of infrastructure. A client an endpoint consumes (TS httpDeps) is named only by the \
+endpoint_groups.rs that wires it (endpoint-groups-wire-client-ports)."""
+probe = { path = "crates/modules/todos/interface/src/http/create_todo/endpoint.rs", source = "use todos_domain::ports::repositories::todo_repository::TodoRepository;\n" }
+
+[[uses]]
+id = "event-adapters-translate"
+from = ["crates/modules/{module}/interface/src/events/**"]
+deny = ["{module}_domain::**", "{module}_infrastructure::**", "{module}_application::**", "database::**"]
+allow = ["{module}_domain::*::events::**", "{module}_domain::*::id::**", "{module}_application::commands::*::command::**"]
+message = """
+An inbound event adapter is an anti-corruption seam: the upstream event (through -imports), this \
+module's own events and ids, and its commands' messages — translated into a command. Nothing \
+else; the foreign vocabulary stops here."""
+probe = { path = "crates/modules/todos/interface/src/events/user/event_adapter.rs", source = "use todos_application::commands::create_todo::handler::create_todo_handler;\n" }
+
+[[uses]]
+id = "subdomain-isolation"
+from = ["crates/modules/{module}/domain/src/{subdomain}/**"]
+from_not = ["crates/modules/*/domain/src/ports/**", "crates/modules/*/domain/src/domain_services/**", "crates/modules/*/domain/src/lib.rs"]
+deny = ["crate::**"]
+allow = ["crate::{subdomain}::**"]
+message = """
+Each subdomain folder is a boundary: it names only itself, the kernel and its pure externals — \
+not another subdomain, domain_services or ports. Composing subdomains is a domain service's job."""
+probe = { path = "crates/modules/todos/domain/src/todo/root_ops.rs", source = "use crate::ports::repositories::todo_repository::TodoRepository;\n" }
+
+[[uses]]
+id = "domain-no-ambient-io"
+from = ["crates/modules/{module}/domain/src/**"]
+deny = [
+  "std::fs::**", "std::net::**", "std::env::**", "std::process::**", "std::thread::**", "std::io::stdin",
+  "std::time::SystemTime::now", "std::time::Instant::now",
+]
+message = """
+The domain reads no clock, environment, file or socket: time and randomness are passed into an \
+op by the command that calls it (the shell), so every op is a pure function a test can pin."""
+probe = { path = "crates/modules/todos/domain/src/todo/root_ops.rs", source = "use std::time::SystemTime;\npub fn now() { let _ = SystemTime::now(); }\n" }
+
+[[uses]]
+id = "root-ops-only-from-command-handlers"
+from = ["crates/modules/{module}/*/src/**"]
+from_not = [
+  "crates/modules/*/domain/src/**",
+  "crates/modules/*/application/src/commands/*/handler.rs",
+  "crates/modules/*/infrastructure/src/repositories/*/repository_fake.rs",
+]
+deny = ["{module}_domain::*::root_ops::**"]
+message = """
+root_ops is the aggregate's mutation surface (ADR-0003): only the module's command handlers, its \
+own domain and the repository fake (a test seam) call it. A query, adapter or endpoint reaching \
+for it bypasses the command boundary — dispatch a command, or read through a specification."""
+probe = { path = "crates/modules/todos/interface/src/http/create_todo/endpoint.rs", source = "use todos_domain::todo::root_ops;\n" }
+
+[[uses]]
+id = "bus-factories-at-composition-roots"
+from = ["crates/modules/**"]
+deny = [
+  "cqrs::**::make_command_bus", "cqrs::**::make_query_bus", "cqrs::**::merge_dispatch_tables",
+  "cqrs::**::EventBusBuilder", "cqrs::**::make_unhandled_failures",
+  "unit_of_work::**::make_unit_of_work", "unit_of_work::**::make_durable_unit_of_work",
+]
+message = """
+Building a bus takes the WHOLE routing table, so only a composition root (app, test-support, \
+platform-worker) may (ADR-0006). A module publishes its own surface with the cqrs dispatcher and \
+depends on the bus trait; a second event bus or unit of work is subscribers nobody notifies."""
+probe = { path = "crates/modules/todos/module/src/module.rs", source = "use cqrs::make_command_bus;\n" }
+
+[[uses]]
+id = "no-whole-library-imports"
+from = ["crates/modules/**"]
+deny = ["cqrs::**::\\*", "unit_of_work::**::\\*", "authz::**::\\*"]
+message = """
+Name what you take from a library (`use cqrs::{Command, CommandBus};`). A glob import binds every \
+name it publishes at once, including the factories fenced to composition roots, and carries them \
+past that rule unnamed."""
+probe = { path = "crates/modules/todos/module/src/module.rs", source = "use cqrs::*;\n" }
+
+[[uses]]
+id = "lives-only-at-composition-roots"
+from = ["crates/modules/**"]
+deny = ["platform_infra::**::*_live", "platform_infra::**::*_live::**", "platform_infra::**::*Live"]
+message = """
+A shared Live (transaction driver, outbox, mailer, …) is wired at a composition root, never \
+named by a module (ADR-0007): depend on the port in kernel; app or test-support supplies the \
+implementation."""
+probe = { path = "crates/modules/todos/module/src/module.rs", source = "use platform_infra::database::transaction_driver_live::TransactionDriverLive;\n" }
+
+# ─── SQL: a module addresses only its own schema (ADR-0020) ──────────────────────────────────
+
+
+[[uses]]
+id = "endpoint-groups-wire-client-ports"
+from = ["crates/modules/{module}/interface/src/*/endpoint_groups.rs"]
+deny = ["{module}_domain::**", "{module}_infrastructure::**", "database::**", "platform_infra::database::**"]
+allow = ["{module}_domain::*::id::**", "{module}_domain::*::errors::**", "{module}_domain::ports::clients::**"]
+message = """
+endpoint_groups.rs registers the endpoints and hands them the client ports they consume (TS \
+httpDeps): it may name a domain::ports::clients port, never its client_live or client_fake — the \
+module wires the adapter — and nothing else an endpoint may not."""
+probe = { path = "crates/modules/todos/interface/src/http/endpoint_groups.rs", source = "use todos_infrastructure::clients::mailer::client_live::MailerClientLive;\n" }
+
+[[uses]]
+id = "interface-utils-are-leaves"
+from = ["crates/modules/{module}/interface/src/**/*_util.rs"]
+deny = [
+  "crate::**", "*_application::**", "*_infrastructure::**", "*_imports::**", "{module}_domain::**",
+  "database::**", "cqrs::**", "unit_of_work::**", "platform_infra::database::**", "platform_infra::auth::Authenticator",
+]
+allow = ["{module}_domain::*::id::**", "{module}_domain::*::errors::**"]
+message = """
+A *_util.rs is a pure wire helper shared between endpoints (ADR-0023): it maps values and errors \
+to the contract, so it names contracts, platform-infra's HTTP vocabulary and domain ids and errors \
+— never a port, a use case, infrastructure, a bus, a sibling file or another module's gateway. \
+A helper that needs one of those is an endpoint, or a use case."""
+probe = { path = "crates/modules/todos/interface/src/http/pagination_util.rs", source = "use todos_application::commands::create_todo::handler::create_todo_handler;\n" }
+
+[[uses]]
+id = "constituent-ops-are-domain-private"
+from = ["crates/modules/{module}/*/src/**"]
+from_not = ["crates/modules/*/domain/src/**"]
+deny = [
+  "{module}_domain::**::*_entity_ops", "{module}_domain::**::*_entity_ops::**",
+  "{module}_domain::**::*_aggregate_ops", "{module}_domain::**::*_aggregate_ops::**",
+  "{module}_domain::**::*_value_object_ops", "{module}_domain::**::*_value_object_ops::**",
+]
+message = """
+Entity, aggregate and value-object ops encode invariants on an aggregate's internals (ADR-0003). \
+Only the module's own domain composes them; a command, query, adapter or endpoint reaching for one \
+is bypassing the root. Mutate the aggregate through root_ops."""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "use todos_domain::todo::priority_value_object_ops::raise;\n" }
+
+[[uses]]
+id = "acl-adapters-translate-only"
+from = ["crates/modules/{module}/infrastructure/src/acl/**"]
+deny = ["{module}_domain::**", "database::**", "platform_infra::**", "crate::repositories::**", "crate::clients::**"]
+allow = ["{module}_domain::ports::acl::**"]
+message = """
+An ACL adapter translates a foreign module's answer into this module's ports::acl vocabulary \
+(ADR-0022): it names its port, its own -imports gateway and the bus — never a repository, a root, \
+the database or platform-infra. Reading this module's own data is a repository's job."""
+probe = { path = "crates/modules/todos/infrastructure/src/acl/user/acl_live.rs", source = "use todos_domain::ports::repositories::todo_repository::TodoRepository;\n" }
+
+[[uses]]
+id = "clients-no-persistence"
+from = ["crates/modules/{module}/infrastructure/src/clients/**"]
+deny = ["database::**", "platform_infra::database::**", "{module}_domain::ports::repositories::**", "crate::repositories::**", "crate::acl::**"]
+message = """
+A client wraps a third-party system behind its port; it does not persist. Something a client \
+needs to remember is a repository the use case calls beside it."""
+probe = { path = "crates/modules/todos/infrastructure/src/clients/mailer/client_live.rs", source = "use database::Database;\n" }
+
+[[uses]]
+id = "infrastructure-platform-infra-helpers"
+from = ["crates/modules/{module}/infrastructure/src/**"]
+deny = ["platform_infra::**"]
+allow = [
+  "platform_infra::database::criteria_to_where", "platform_infra::database::ColumnMap",
+  "platform_infra::database::WhereFragment", "platform_infra::runtime::HttpClient",
+  "platform_infra::runtime::HttpClientError",
+]
+message = """
+infrastructure takes platform-infra for exactly two things: the persistence helpers a repository \
+is written on (criteria_to_where, ColumnMap, WhereFragment) and the HttpClient port a client \
+speaks (reqwest natively, fetch in the Worker). Anything else of it — HTTP, auth, the bus runtime, a shared Live — belongs to another tier."""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "use platform_infra::http::HttpFailure;\n" }
+
+[[uses]]
+id = "platform-surface-only-at-roots"
+from = ["crates/modules/{module}/**"]
+deny = ["*_module::platform::**"]
+allow = ["{module}_module::platform::**"]
+message = """
+<module>_module::platform is the platform surface, reachable only from the composition roots (app, \
+test-support, platform-worker). A module's module.rs provides a peer through the peer's wiring \
+surface, `<peer>_module::module::<Peer>Module` (ADR-0032: module.ts names module.ts), never through \
+its platform surface. Reach a peer's vocabulary through its -exports crate, from an ACL adapter or \
+an event adapter."""
+probe = { path = "crates/modules/todos/module/src/module.rs", source = "use role_module::platform::RoleModule;\n" }
+
+[[uses]]
+id = "platform-reexports-no-adapters"
+from = ["crates/modules/{module}/module/src/platform.rs"]
+deny = ["{module}_infrastructure::**", "{module}_interface::**"]
+allow = [
+  "{module}_infrastructure::clients::*::client_live::**", "{module}_infrastructure::clients::*::client_fake::**",
+  "{module}_interface::*::endpoint_groups::**",
+]
+message = """
+platform.rs publishes groups, handler maps, Layers and the routes a root mounts — never an adapter, \
+with one exception: a third-party client's live/fake pair, because choosing between them is a \
+composition root's job. Re-exporting a repository, ACL adapter or endpoint makes it public surface."""
+probe = { path = "crates/modules/todos/module/src/platform.rs", source = "pub use todos_infrastructure::repositories::todo::repository_live::TodoRepositoryLive;\n" }
+
+[[uses]]
+id = "application-no-ambient-io"
+from = ["crates/modules/{module}/application/src/**"]
+deny = [
+  "std::fs::**", "std::net::**", "std::env::**", "std::process::**", "std::thread::**",
+  "std::io::stdin", "std::time::SystemTime::now", "std::time::Instant::now",
+]
+message = """
+A use case takes the clock, randomness and the environment from kernel ports (Clock, Crypto, the \
+settings its module is built with), so a test controls them (ADR-0040). Reaching for std's ambient \
+I/O makes the handler untestable and the behaviour invisible."""
+probe = { path = "crates/modules/todos/application/src/commands/create_todo/handler.rs", source = "pub fn f() { let _ = std::time::SystemTime::now(); }\n" }
+
+[[uses]]
+id = "kernel-ddd-is-domain-safe"
+from = ["crates/kernel/src/ddd/**"]
+deny = ["crate::ports::**", "crate::testing::**", "cqrs::**", "authz::**", "unit_of_work::**"]
+message = """
+kernel::ddd is the vocabulary a domain crate may name (= globals/application/ddd): ids, the \
+specification kit, Event, Failure, PersistenceUnavailable. It names no application port, no bus \
+and no authz — those live in kernel::ports behind the `application` feature."""
+probe = { path = "crates/kernel/src/ddd/ids.rs", source = "use crate::ports::event_bus::DomainEventBus;\n" }
+
+[[uses]]
+id = "kernel-ids-are-leaves"
+from = ["crates/kernel/src/ddd/ids.rs"]
+deny = ["crate::**"]
+allow = ["crate::ddd::ids::**"]
+message = """
+The shared branded ids are leaves: every module and the contracts mapping name them, so an id that \
+reaches the specification kit or a port drags it into every crate. Keep ids.rs self-contained."""
+probe = { path = "crates/kernel/src/ddd/ids.rs", source = "use crate::ddd::specification::Specification;\n" }
+
+[[uses]]
+id = "platform-config-is-a-leaf"
+from = ["crates/platform-infra/src/config/**"]
+deny = ["crate::**", "database::**", "contracts::**", "kernel::**", "cqrs::**", "unit_of_work::**", "authz::**"]
+allow = ["crate::config::**"]
+message = """
+config reads the typed environment and nothing else: every adapter reads it, so config naming any \
+of them (or the database, contracts or kernel) is a cycle waiting to happen."""
+probe = { path = "crates/platform-infra/src/config/mod.rs", source = "use database::Database;\n" }
+
+[[uses]]
+id = "platform-seams-name-no-persistence"
+from = [
+  "crates/platform-infra/src/runtime/**", "crates/platform-infra/src/observability/**",
+  "crates/platform-infra/src/auth/**", "crates/platform-infra/src/http/**", "crates/platform-infra/src/email/**",
+]
+from_not = ["crates/platform-infra/src/email/daily_capped_mailer.rs", "crates/platform-infra/src/email/mailer_live.rs"]
+deny = ["database::**", "crate::database::**", "crate::events::**"]
+message = """
+The host seams (runtime), the tracer, the auth middleware, the HTTP framework and the mail \
+transports reach no database — persistence is the repositories', the outbox's and the daily mail \
+cap's, which is the one mail piece that counts sends in Postgres (mailer_live composes it, so it \
+hands the cap its database)."""
+probe = { path = "crates/platform-infra/src/http/mod.rs", source = "use database::Database;\n" }
+
+[[uses]]
+id = "mail-cap-wraps-any-transport"
+from = ["crates/platform-infra/src/email/daily_capped_mailer.rs"]
+deny = ["crate::email::**"]
+allow = ["crate::email::daily_capped_mailer::**"]
+message = """
+The daily mail cap decorates whatever Mailer it is handed: naming a concrete transport (log, \
+mailpit, Cloudflare Email) would tie the cap to one environment. Take the kernel Mailer port."""
+probe = { path = "crates/platform-infra/src/email/daily_capped_mailer.rs", source = "use crate::email::log_mailer::LogMailer;\n" }
+
+
+[[uses]]
+id = "sdks-only-in-clients"
+from = ["crates/modules/{module}/infrastructure/src/**"]
+from_not = ["crates/modules/*/infrastructure/src/clients/**"]
+deny = ["reqwest::**", "http::**", "hmac::**", "subtle::**", "sha2::**", "base64::**", "url::**"]
+message = """
+A third-party SDK (and the crypto and encodings its protocol needs) is a client's concern: the \
+crate kind grants it to the module whose client wraps it, and only clients/ may name it. A \
+repository or ACL adapter that needs one is a client in the wrong folder."""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "use reqwest::Client;\n" }
+
+[[uses]]
+id = "domain-digests-only-in-domain-services"
+from = ["crates/modules/{module}/domain/src/**"]
+from_not = ["crates/modules/*/domain/src/domain_services/**"]
+deny = ["sha2::**"]
+message = """
+sha2 is in the domain for one reason: a domain service that defines how a credential is stored \
+(CredentialHash). A root or value object hashing is that service's logic in the wrong place."""
+probe = { path = "crates/modules/todos/domain/src/todo/root.rs", source = "use sha2::Sha256;\n" }
+
+[[uses]]
+id = "base64-only-where-secrets-are-minted"
+from = ["crates/modules/{module}/application/src/**"]
+from_not = ["crates/modules/*/application/src/commands/**"]
+deny = ["base64::**"]
+message = """
+A use case encodes random bytes only when it mints a secret, which is a command. A query, policy \
+or event handler that encodes is translating for the wire — the interface's job."""
+probe = { path = "crates/modules/todos/application/src/queries/find_todo/handler.rs", source = "use base64::Engine;\n" }
+
+[[uses]]
+id = "interface-encodes-in-utils"
+from = ["crates/modules/{module}/interface/src/**"]
+from_not = ["crates/modules/*/interface/src/**/*_util.rs"]
+deny = ["base64::**"]
+message = """
+Encoding a wire value (a cookie payload) is a pure helper shared between endpoints: write it in a \
+*_util.rs, with its test, rather than inline in an endpoint."""
+probe = { path = "crates/modules/todos/interface/src/http/create_todo/endpoint.rs", source = "use base64::Engine;\n" }
+
+[[sql]]
+id = "no-cross-schema-sql"
+paths = ["crates/modules/{module}/**"]
+message = """
+A module's SQL addresses only the Postgres schema it owns (ADR-0020), schema-qualified — \
+"user".users, todos.todos, platform.roles for role. Cross-module data comes from an \
+interface/events adapter or a ports::acl port, never a cross-schema query. A string is read as \
+SQL when it starts with SELECT/INSERT/UPDATE/DELETE/WITH."""
+probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repository_live.rs", source = "pub const Q: &str = \"SELECT * FROM \\\"user\\\".users\";\n" }
+
+# ─── messages: every declared message is routed (the TS cqrs-runtime "belongs to a group" test) ─
+
+[[grouped]]
+id = "messages-belong-to-a-group"
+messages = ["crates/modules/{module}/application/src/{side}/**"]
+group = "crates/modules/{module}/application/src/{side}/mod.rs"
+message = """
+A command or query that implements Message but is missing from its module's command_group! / \
+query_group! compiles, yet no bus routes it, boot completeness never sees it and its \
+serializability check is never run. Name it in the group macro in commands/mod.rs or \
+queries/mod.rs (a policy-query too: its group is what a peer's subset is cut from)."""
+probe = { path = "crates/modules/todos/application/src/commands/zz_probe/command.rs", source = "pub struct ZzProbeCommand;\nimpl cqrs::Message for ZzProbeCommand {}\n" }

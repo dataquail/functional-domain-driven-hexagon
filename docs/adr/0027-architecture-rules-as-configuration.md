@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-31
+- Amended: 2026-12-02 by [ADR-0042](0042-rust-architecture-enforcement.md) — this configuration governs the TypeScript packages; the server's rules are configuration too, in `crates/architecture.toml`.
 
 ## Context and Problem Statement
 

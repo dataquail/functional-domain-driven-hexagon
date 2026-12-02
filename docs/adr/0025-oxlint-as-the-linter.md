@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-09
+- Amended: 2026-12-02 by [ADR-0042](0042-rust-architecture-enforcement.md) — oxlint lints the TypeScript packages; the server is linted by clippy and `cargo xtask arch`.
 
 ## Context and Problem Statement
 

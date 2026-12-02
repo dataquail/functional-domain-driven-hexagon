@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-09-02
+- Amended: 2026-12-02 by [ADR-0042](0042-rust-architecture-enforcement.md) — the server's surfaces, graph rules and slack ratchet are Rust rules; the TypeScript floors and ceilings were re-measured at cutover over the packages left.
 
 ## Context and Problem Statement
 

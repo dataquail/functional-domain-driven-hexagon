@@ -1,67 +1,53 @@
 # Rule: server file taxonomy (layout + test parity)
 
-**Scope:** `packages/server/src/` — read before creating any new file kind, test, fake, or stereotype. Enforced by `pnpm lint`.
-**Backing ADRs:** 0008 (architecture enforcement), 0027 (architecture rules as configuration).
+**Scope:** `crates/` — read before creating any new file kind, test, fake or stereotype. Enforced by `cargo xtask arch` (in `pnpm check:rust`).
+**Backing ADRs:** 0008 (architecture enforcement), 0027 (rules as configuration), 0042 (the Rust enforcement).
 
-The file taxonomy — layout (which file kinds a folder admits), sibling parity
-(required tests/fakes/stories), and the folders a module may have — lives in
-`packages/server/architecture.yaml`, written at the node of the tree it describes and enforced
-by `architecture/structure` under `pnpm lint` (in-editor + CI). Each node
-carries a didactic `message` telling you _what to do_, not just that a file is
-misplaced. To add a genuinely new file kind or stereotype, declare it there —
-deliberately, not by working around the check.
+The taxonomy lives in `crates/architecture.toml`, as data: every rule has an `id`, a didactic
+`message` (what to do, not only what is wrong) and a `probe` it must refuse. To add a genuinely
+new file kind or stereotype, declare it there — deliberately, not by working around the check.
 
-The taxonomy asks three separate questions, and which one you are answering
-decides which field on the node you touch:
+| Question                                      | Table in `crates/architecture.toml`                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------ |
+| Which files and subfolders may a folder hold? | `[[folder]]` — a closed set per folder; the most literal pattern wins    |
+| Which siblings does this file owe?            | `[[requires]]`                                                           |
+| What may the concept name look like?          | `[[naming]]` — snake_case everywhere; `todo/root.rs` declares `TodoRoot` |
+| Is every file compiled, every test cfg'd?     | `[[mod_tree]]` — `declared-modules`, `test-modules-are-cfg-test`         |
 
-| Question                                    | Where                                              |
-| ------------------------------------------- | -------------------------------------------------- |
-| Is this folder part of the taxonomy at all? | the folder's own key under its parent's `children` |
-| Which basenames does this folder admit?     | that folder node's `children`                      |
-| Which siblings does this file owe?          | `requires` on the file node                        |
+**Parity.** If you create any of these without its sibling, `cargo xtask arch` fails:
 
-An exemption is a `requiresNot` on the file node that would otherwise owe the
-sibling — the `login`/`logout` endpoints are the only ones. There is no "specific
-pattern beats the catch-all" precedence to reason about.
+| When you create…                                                           | Write…                                                                                                                    |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `domain/src/<subdomain>/root_ops.rs`                                       | `root_ops_test.rs` beside it                                                                                              |
+| `domain/src/**/events.rs`                                                  | `events_test.rs` (an event's JSON is what the outbox stores)                                                              |
+| `domain/src/**/specification.rs`, `<name>_ops.rs`                          | `specification_test.rs`, `<name>_ops_test.rs`                                                                             |
+| `domain/src/domain_services/<name>/domain_service.rs`                      | `domain_service_test.rs`                                                                                                  |
+| `application/src/commands/<c>/handler.rs`, `event_handlers/<c>/handler.rs` | `handler_test.rs` (fakes, `RecordingEventBus`, `PassThroughUnitOfWork`)                                                   |
+| `application/src/queries/<q>/handler.rs`                                   | `handler_integration_test.rs` (queries read real SQL)                                                                     |
+| `application/src/sagas/<s>/saga.rs`                                        | `saga_test.rs`                                                                                                            |
+| `interface/src/<protocol>/<e>/endpoint.rs`                                 | `endpoint_integration_test.rs` — `login`/`logout` owe an `endpoint_test.rs` whose header names where their coverage lives |
+| `interface/src/<protocol>/<name>_util.rs`                                  | `<name>_util_test.rs`                                                                                                     |
+| `interface/src/events/<publisher>/event_adapter.rs`                        | `event_adapter_test.rs`                                                                                                   |
+| `domain/src/ports/repositories/<base>_repository.rs`                       | `infrastructure/src/repositories/<base>/{repository_live, repository_fake, repository_live_integration_test}.rs`          |
+| `domain/src/ports/clients/<base>_client.rs`                                | `infrastructure/src/clients/<base>/{client_live, client_fake, client_live_test}.rs`                                       |
+| `domain/src/ports/acl/<base>_acl.rs`                                       | `infrastructure/src/acl/<base>/{acl_live, acl_fake, acl_live_test}.rs`                                                    |
 
-**Parity.** If you create any of these without its sibling, `pnpm lint` fails:
+And the other way round: every `<base>_test.rs` / `<base>_integration_test.rs` in a module needs a
+`<base>.rs` beside it to be the test of (`test-has-subject`, `integration-test-has-subject`). A
+test module is declared `#[cfg(test)] mod <base>_test;` in its parent; a file no `mod` declares is
+never compiled and fails `declared-modules`. The naming conventions are the parity detectors —
+don't rename a file to dodge the rule, write the test.
 
-| When you create…                            | Write a sibling…                                                                                            |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `domain/*.root.ts`                          | `domain/<base>.root.test.ts` (aggregate roots; the non-root domain stereotypes need none)                   |
-| `domain/*.domain-service.ts`                | `domain/<base>.domain-service.test.ts` (domain services carry a test — they're real domain logic)           |
-| `commands/*.handler.ts`                     | `commands/<base>.handler.test.ts` (the test sits on the handler)                                            |
-| `queries/*.handler.ts`                      | `queries/<base>.handler.integration.test.ts` (queries read real SQL — the parity is the integration test)   |
-| `event-handlers/*.handler.ts`               | `event-handlers/<base>.handler.test.ts`                                                                     |
-| `interface/{http,cli}/*.endpoint.ts`        | `<base>.endpoint.integration.test.ts` (login/logout OIDC endpoints are exempted — see Endpoint test naming) |
-| `interface/{http,cli}/*.util.ts`            | `<base>.util.test.ts` (the test obligation is the anti-drift guard — ADR-0023)                              |
-| `interface/events/*.event-adapter.ts`       | `interface/events/<base>.event-adapter.test.ts`                                                             |
-| `domain/ports/repositories/*.repository.ts` | in `infrastructure/repositories/`: `<base>-live.ts` + `<base>-fake.ts` + `<base>-live.integration.test.ts`  |
-| `domain/ports/clients/*.client.ts`          | in `infrastructure/clients/`: `<base>-live.ts` + `<base>-fake.ts` + `<base>-live.test.ts`                   |
-| `domain/ports/acl/*.acl.ts`                 | in `infrastructure/acl/`: `<base>-live.ts` + `<base>-fake.ts` + `<base>-live.test.ts`                       |
+**Layout.** Each stereotype folder admits a closed set of file kinds; an unrecognised file fails,
+and so does a stray subfolder (`modules/x/helpers/`, `interface/src/grpc/`). Container folders
+(`domain/src/ports/`, `infrastructure/src/`) admit no direct files. This stops convention drift —
+the `helpers.rs` in `commands/` that should have been a root op or a named stereotype.
 
-Adapter parity is anchored on the **port** (not the adapter), so a repository/client/acl
-port and its adapters must share a base name (a self-contained `infrastructure/clients/*.client.ts`
-with no port is not required to have a live/fake). The naming conventions are the
-parity detectors — don't rename a file to dodge the rule, write the test.
+**Crate checks.** Every crate under `crates/` is a workspace member (`workspace-member`) of a
+declared kind (`crate-kind-declared`), sets `[lints] workspace = true`, and every target root —
+integration tests and bins included — starts `#![forbid(unsafe_code)]`. `no-renamed-workspace-deps`
+refuses a `package =` rename, which would change every path the rules read.
 
-**Layout.** Each stereotype folder admits a closed set of file kinds (ADR-0008);
-an unrecognized source file fails. This is the inverse of parity: parity asks
-whether a required sibling exists, layout asks whether a file is allowed to exist
-at all. It stops convention drift — the stray `session-utils.ts` in `domain/` or
-`todo-helpers.ts` in `commands/` that should have been an aggregate op or a named
-stereotype. **Container folders** (`domain/ports/`, `infrastructure/`,
-`interface/`) admit no direct files — content lives in a tier subfolder. Subfolders
-are allowlisted too: a module admits only `domain/ commands/ queries/
-event-handlers/ infrastructure/ interface/ policies/`, so a stray
-`modules/x/helpers/` or `interface/grpc/` fails like a stray file.
-
-**Concessions** (ADR-0008): the old commands/queries "pair rule" (a `<base>.ts`
-handler admitted only if its schema sibling exists) is dropped — deny-by-default
-still blocks stray-named files, and an orphan handler still owes its test. A
-completely empty stray folder (no linted files) is never visited, so it escapes —
-low risk, and inherent to a per-file check.
-
-**Every rule carries a `probe`** — a path it must reject — and the plugin refuses
-to load if any rule fails its own. A taxonomy rule that has drifted into matching
-nothing is the failure this whole apparatus exists to prevent.
+**Every rule proves itself.** The xtask runs each rule against its own probe before checking the
+tree and stops if one does not refuse it; `cargo xtask arch-probes` plants every probe in a copy of
+`xtask/fixtures/workspace` and of the real tree (see `architecture-rules.md`).

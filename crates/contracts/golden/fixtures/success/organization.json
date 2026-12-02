@@ -1,0 +1,9 @@
+[
+  "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"name\":\"Acme\",\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"updatedAt\":\"2024-06-30T23:59:59.000Z\",\"deletedAt\":null}",
+  "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"name\":\"Acme\",\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"updatedAt\":\"2024-06-30T23:59:59.000Z\",\"deletedAt\":\"2024-06-30T23:59:59.000Z\"}",
+  "[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\",\"name\":\"Acme\",\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"updatedAt\":\"2024-06-30T23:59:59.000Z\",\"deletedAt\":null,\"isAdmin\":true}]",
+  "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f70\"}",
+  "{\"invitationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f73\"}",
+  "{\"members\":[{\"userId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f72\",\"email\":\"ada@example.com\",\"joinedAt\":\"2024-01-02T03:04:05.006Z\",\"isAdmin\":false}]}",
+  "{\"invitations\":[{\"invitationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f73\",\"inviteeEmail\":\"b@example.com\",\"status\":\"pending\",\"expiresAt\":\"2024-06-30T23:59:59.000Z\",\"createdAt\":\"2024-01-02T03:04:05.006Z\"},{\"invitationId\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f73\",\"inviteeEmail\":\"c@example.com\",\"status\":\"expired\",\"expiresAt\":\"2024-01-02T03:04:05.006Z\",\"createdAt\":\"1970-01-01T00:00:00.000Z\"}]}"
+]

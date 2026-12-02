@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-09-13
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) and [ADR-0042](0042-rust-architecture-enforcement.md) — the gateways are crates: `<module>-imports`, `<module>-exports` (named `<module>_access_*`) and `<module>-module`, held apart by the crate kinds.
 
 ## Context and Problem Statement
 

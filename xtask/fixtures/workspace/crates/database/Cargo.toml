@@ -1,0 +1,13 @@
+[package]
+name = "database"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+tokio-postgres = { path = "../../vendor/tokio-postgres" }
+deadpool-postgres = { path = "../../vendor/deadpool-postgres" }
+
+[lints]
+workspace = true

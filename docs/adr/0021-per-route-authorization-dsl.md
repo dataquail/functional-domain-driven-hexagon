@@ -1,7 +1,7 @@
 # ADR-0021 — Per-route authorization DSL (PolicyRegistry + ResourceResolverRegistry)
 
 Date: 2026-05-19
-Status: Accepted
+Status: Accepted; amended 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — the DSL is `crates/libs/authz`, which replaced `@effect-server-utils/authz`; the design is unchanged.
 
 ## Context
 

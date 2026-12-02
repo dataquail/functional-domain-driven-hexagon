@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-04-24
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) — a root is a plain Rust struct (`root.rs`) and its ops free functions in `root_ops.rs` returning `Result<Outcome, DomainError>`; the shape of the decision is unchanged.
 
 ## Context and Problem Statement
 

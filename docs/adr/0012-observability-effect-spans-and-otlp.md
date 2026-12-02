@@ -3,6 +3,7 @@
 - Status: Accepted
 - Amended: 2026-10-11 by ADR-0035 — the tracer is built per Worker invocation and exports only where `OTLP_URL` is set.
 - Date: 2026-04-24
+- Amended: 2026-12-02 by [ADR-0041](0041-server-in-rust.md) and [ADR-0043](0043-rust-server-hosting.md) — spans are `tracing` spans with the same names (`#[tracing::instrument(name = "<handler>")]`), exported as OTLP/JSON over `fetch` only where `OTLP_URL` is set.
 
 ## Context and Problem Statement
 

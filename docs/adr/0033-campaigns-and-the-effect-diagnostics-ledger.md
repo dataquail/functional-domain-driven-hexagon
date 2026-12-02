@@ -3,6 +3,7 @@
 - Status: Accepted; the campaign closed on 2026-09-16 with every rule it tracked raised to `"warning"` and `check:effect` gating every severity
 - Date: 2026-09-16
 - Superseded in part: 2026-09-17 — the fan-out script the detector below describes is no longer the shape a `report` term needs; since goodbones beta.10 the term takes a list of commands, runs them concurrently and dedupes across their outputs, and `check-effect-diagnostics.mjs` carries its own collector
+- Amended: 2026-12-02 by [ADR-0042](0042-rust-architecture-enforcement.md) — campaigns are a goodbones feature and cover the TypeScript packages; the Rust workspace carries no debt to ledger.
 
 ## Context and Problem Statement
 

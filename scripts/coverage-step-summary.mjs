@@ -14,12 +14,9 @@ const SUMMARY_FILE = join(ROOT, "coverage", "coverage-summary.json");
 // Same buckets as the per-package thresholds in vitest.config.ts, so the table
 // rows line up with what the gate actually checks.
 const BUCKETS = [
-  ["@org/server", "packages/server/"],
   ["@org/web", "packages/web/"],
   ["@org/components", "packages/components/"],
-  ["@org/database", "packages/database/"],
   ["@org/contracts", "packages/contracts/"],
-  ["@org/jobs", "packages/jobs/"],
 ];
 const METRICS = ["statements", "branches", "functions", "lines"];
 

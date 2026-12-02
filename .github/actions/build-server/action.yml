@@ -1,0 +1,20 @@
+name: Build the server Worker
+description: >-
+  Compile crates/platform-worker to wasm with worker-build (ADR-0043), so the
+  stack's server Worker has its build/index.js and index_bg.wasm to upload.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Rust
+      uses: ./.github/actions/setup-rust
+      with:
+        cache-key: server-worker
+
+    - name: Install worker-build
+      shell: bash
+      run: command -v worker-build || cargo install worker-build --version 0.9.0 --locked
+
+    - name: Build
+      shell: bash
+      run: pnpm build:server

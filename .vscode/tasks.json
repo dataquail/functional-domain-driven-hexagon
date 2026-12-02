@@ -32,7 +32,7 @@
       "label": "Docker: Migrate (test DB)",
       "detail": "Apply migrations to effect-monorepo-test",
       "type": "shell",
-      "command": "pnpm --filter @org/database db:migrate:test",
+      "command": "pnpm db:migrate:test",
       "options": { "cwd": "${workspaceFolder}" },
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": []

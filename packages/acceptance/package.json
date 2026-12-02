@@ -12,7 +12,6 @@
   "devDependencies": {
     "@effect/platform-node": "4.0.2",
     "@org/contracts": "workspace:^",
-    "@org/database": "workspace:^",
     "@org/test-drivers": "workspace:^",
     "@playwright/test": "^1.61.1",
     "@types/node": "^25.9.4",

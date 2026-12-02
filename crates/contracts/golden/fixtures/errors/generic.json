@@ -1,0 +1,252 @@
+[
+  { "tag": "BadGateway", "status": 502, "wire": "{\"_tag\":\"BadGateway\",\"message\":\"\"}" },
+  {
+    "tag": "BadGateway",
+    "status": 502,
+    "wire": "{\"_tag\":\"BadGateway\",\"message\":\"with a message\"}"
+  },
+  { "tag": "BadRequest", "status": 400, "wire": "{\"_tag\":\"BadRequest\",\"message\":\"\"}" },
+  {
+    "tag": "BadRequest",
+    "status": 400,
+    "wire": "{\"_tag\":\"BadRequest\",\"message\":\"with a message\"}"
+  },
+  { "tag": "Conflict", "status": 409, "wire": "{\"_tag\":\"Conflict\",\"message\":\"\"}" },
+  {
+    "tag": "Conflict",
+    "status": 409,
+    "wire": "{\"_tag\":\"Conflict\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "ExpectationFailed",
+    "status": 417,
+    "wire": "{\"_tag\":\"ExpectationFailed\",\"message\":\"\"}"
+  },
+  {
+    "tag": "ExpectationFailed",
+    "status": 417,
+    "wire": "{\"_tag\":\"ExpectationFailed\",\"message\":\"with a message\"}"
+  },
+  { "tag": "Forbidden", "status": 403, "wire": "{\"_tag\":\"Forbidden\",\"message\":\"\"}" },
+  {
+    "tag": "Forbidden",
+    "status": 403,
+    "wire": "{\"_tag\":\"Forbidden\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "GatewayTimeout",
+    "status": 504,
+    "wire": "{\"_tag\":\"GatewayTimeout\",\"message\":\"\"}"
+  },
+  {
+    "tag": "GatewayTimeout",
+    "status": 504,
+    "wire": "{\"_tag\":\"GatewayTimeout\",\"message\":\"with a message\"}"
+  },
+  { "tag": "Gone", "status": 410, "wire": "{\"_tag\":\"Gone\",\"message\":\"\"}" },
+  { "tag": "Gone", "status": 410, "wire": "{\"_tag\":\"Gone\",\"message\":\"with a message\"}" },
+  {
+    "tag": "HTTPVersionNotSupported",
+    "status": 505,
+    "wire": "{\"_tag\":\"HTTPVersionNotSupported\",\"message\":\"\"}"
+  },
+  {
+    "tag": "HTTPVersionNotSupported",
+    "status": 505,
+    "wire": "{\"_tag\":\"HTTPVersionNotSupported\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "InternalServerError",
+    "status": 500,
+    "wire": "{\"_tag\":\"InternalServerError\",\"message\":\"\"}"
+  },
+  {
+    "tag": "InternalServerError",
+    "status": 500,
+    "wire": "{\"_tag\":\"InternalServerError\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "LengthRequired",
+    "status": 411,
+    "wire": "{\"_tag\":\"LengthRequired\",\"message\":\"\"}"
+  },
+  {
+    "tag": "LengthRequired",
+    "status": 411,
+    "wire": "{\"_tag\":\"LengthRequired\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "MethodNotAllowed",
+    "status": 405,
+    "wire": "{\"_tag\":\"MethodNotAllowed\",\"message\":\"\"}"
+  },
+  {
+    "tag": "MethodNotAllowed",
+    "status": 405,
+    "wire": "{\"_tag\":\"MethodNotAllowed\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "NotAcceptable",
+    "status": 406,
+    "wire": "{\"_tag\":\"NotAcceptable\",\"message\":\"\"}"
+  },
+  {
+    "tag": "NotAcceptable",
+    "status": 406,
+    "wire": "{\"_tag\":\"NotAcceptable\",\"message\":\"with a message\"}"
+  },
+  { "tag": "NotFound", "status": 404, "wire": "{\"_tag\":\"NotFound\",\"message\":\"\"}" },
+  {
+    "tag": "NotFound",
+    "status": 404,
+    "wire": "{\"_tag\":\"NotFound\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "NotImplemented",
+    "status": 501,
+    "wire": "{\"_tag\":\"NotImplemented\",\"message\":\"\"}"
+  },
+  {
+    "tag": "NotImplemented",
+    "status": 501,
+    "wire": "{\"_tag\":\"NotImplemented\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "PayloadTooLarge",
+    "status": 413,
+    "wire": "{\"_tag\":\"PayloadTooLarge\",\"message\":\"\"}"
+  },
+  {
+    "tag": "PayloadTooLarge",
+    "status": 413,
+    "wire": "{\"_tag\":\"PayloadTooLarge\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "PaymentRequired",
+    "status": 402,
+    "wire": "{\"_tag\":\"PaymentRequired\",\"message\":\"\"}"
+  },
+  {
+    "tag": "PaymentRequired",
+    "status": 402,
+    "wire": "{\"_tag\":\"PaymentRequired\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "PreconditionFailed",
+    "status": 412,
+    "wire": "{\"_tag\":\"PreconditionFailed\",\"message\":\"\"}"
+  },
+  {
+    "tag": "PreconditionFailed",
+    "status": 412,
+    "wire": "{\"_tag\":\"PreconditionFailed\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "ProxyAuthenticationRequired",
+    "status": 407,
+    "wire": "{\"_tag\":\"ProxyAuthenticationRequired\",\"message\":\"\"}"
+  },
+  {
+    "tag": "ProxyAuthenticationRequired",
+    "status": 407,
+    "wire": "{\"_tag\":\"ProxyAuthenticationRequired\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "RangeNotSatisfiable",
+    "status": 416,
+    "wire": "{\"_tag\":\"RangeNotSatisfiable\",\"message\":\"\"}"
+  },
+  {
+    "tag": "RangeNotSatisfiable",
+    "status": 416,
+    "wire": "{\"_tag\":\"RangeNotSatisfiable\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "RequestHeaderFieldsTooLarge",
+    "status": 431,
+    "wire": "{\"_tag\":\"RequestHeaderFieldsTooLarge\",\"message\":\"\"}"
+  },
+  {
+    "tag": "RequestHeaderFieldsTooLarge",
+    "status": 431,
+    "wire": "{\"_tag\":\"RequestHeaderFieldsTooLarge\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "RequestTimeout",
+    "status": 408,
+    "wire": "{\"_tag\":\"RequestTimeout\",\"message\":\"\"}"
+  },
+  {
+    "tag": "RequestTimeout",
+    "status": 408,
+    "wire": "{\"_tag\":\"RequestTimeout\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "ServiceUnavailable",
+    "status": 503,
+    "wire": "{\"_tag\":\"ServiceUnavailable\",\"message\":\"\"}"
+  },
+  {
+    "tag": "ServiceUnavailable",
+    "status": 503,
+    "wire": "{\"_tag\":\"ServiceUnavailable\",\"message\":\"with a message\"}"
+  },
+  { "tag": "TooEarly", "status": 425, "wire": "{\"_tag\":\"TooEarly\",\"message\":\"\"}" },
+  {
+    "tag": "TooEarly",
+    "status": 425,
+    "wire": "{\"_tag\":\"TooEarly\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "TooManyRequests",
+    "status": 429,
+    "wire": "{\"_tag\":\"TooManyRequests\",\"message\":\"\"}"
+  },
+  {
+    "tag": "TooManyRequests",
+    "status": 429,
+    "wire": "{\"_tag\":\"TooManyRequests\",\"message\":\"with a message\"}"
+  },
+  { "tag": "URITooLong", "status": 414, "wire": "{\"_tag\":\"URITooLong\",\"message\":\"\"}" },
+  {
+    "tag": "URITooLong",
+    "status": 414,
+    "wire": "{\"_tag\":\"URITooLong\",\"message\":\"with a message\"}"
+  },
+  { "tag": "Unauthorized", "status": 401, "wire": "{\"_tag\":\"Unauthorized\",\"message\":\"\"}" },
+  {
+    "tag": "Unauthorized",
+    "status": 401,
+    "wire": "{\"_tag\":\"Unauthorized\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "UnavailableForLegalReasons",
+    "status": 451,
+    "wire": "{\"_tag\":\"UnavailableForLegalReasons\",\"message\":\"\"}"
+  },
+  {
+    "tag": "UnavailableForLegalReasons",
+    "status": 451,
+    "wire": "{\"_tag\":\"UnavailableForLegalReasons\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "UnprocessableEntity",
+    "status": 422,
+    "wire": "{\"_tag\":\"UnprocessableEntity\",\"message\":\"\"}"
+  },
+  {
+    "tag": "UnprocessableEntity",
+    "status": 422,
+    "wire": "{\"_tag\":\"UnprocessableEntity\",\"message\":\"with a message\"}"
+  },
+  {
+    "tag": "UnsupportedMediaType",
+    "status": 415,
+    "wire": "{\"_tag\":\"UnsupportedMediaType\",\"message\":\"\"}"
+  },
+  {
+    "tag": "UnsupportedMediaType",
+    "status": 415,
+    "wire": "{\"_tag\":\"UnsupportedMediaType\",\"message\":\"with a message\"}"
+  }
+]
