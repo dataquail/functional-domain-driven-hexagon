@@ -17,8 +17,8 @@ use organization_infrastructure::repositories::organization::repository_live::Or
 use organization_infrastructure::repositories::organization_roles::repository_live::OrganizationRolesRepositoryLive;
 use organization_interface::events::invitation::event_adapter::subscribe_invitation_event_adapter;
 use platform_infra::cqrs_runtime::CqrsRuntime;
-use role_module::platform::RoleModule;
-use user_module::platform::UserModule;
+use role_module::module::RoleModule;
+use user_module::module::UserModule;
 
 use crate::command_handlers::{OrganizationCommandDependencies, organization_commands};
 use crate::query_handlers::{OrganizationQueryDependencies, organization_queries};

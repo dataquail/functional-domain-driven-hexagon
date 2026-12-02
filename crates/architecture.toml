@@ -1427,13 +1427,14 @@ probe = { path = "crates/modules/todos/infrastructure/src/repositories/todo/repo
 id = "platform-surface-only-at-roots"
 from = ["crates/modules/{module}/**"]
 deny = ["*_module::platform::**"]
-allow = ["{module}_module::platform::**", "*_module::platform::*Module"]
+allow = ["{module}_module::platform::**"]
 message = """
-<module>_module::platform is the platform surface, for the composition roots (app, test-support, \
-platform-*) — a module names another's only for the <Peer>Module it provides (ADR-0032), never its \
-groups, handler maps, routes or client adapters. Reach a peer's vocabulary through its -exports \
-crate, from an ACL adapter or an event adapter."""
-probe = { path = "crates/modules/todos/module/src/module.rs", source = "use user_module::platform::user_routes;\n" }
+<module>_module::platform is the platform surface, reachable only from the composition roots (app, \
+test-support, platform-worker). A module's module.rs provides a peer through the peer's wiring \
+surface, `<peer>_module::module::<Peer>Module` (ADR-0032: module.ts names module.ts), never through \
+its platform surface. Reach a peer's vocabulary through its -exports crate, from an ACL adapter or \
+an event adapter."""
+probe = { path = "crates/modules/todos/module/src/module.rs", source = "use role_module::platform::RoleModule;\n" }
 
 [[uses]]
 id = "platform-reexports-no-adapters"
