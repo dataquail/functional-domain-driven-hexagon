@@ -1,7 +1,7 @@
 use std::error::Error as StdError;
 use std::fmt;
 
-use deadpool_postgres::PoolError;
+use crate::connection::{PoolError, map_backend_error};
 use tokio_postgres::error::SqlState;
 
 const UNIQUE_VIOLATION: &str = "23505";
@@ -150,7 +150,7 @@ pub fn map_sql_error(error: tokio_postgres::Error) -> DatabaseFailure {
 
 pub fn map_pool_error(error: PoolError) -> DatabaseFailure {
     match error {
-        PoolError::Backend(error) => map_sql_error(error),
+        PoolError::Backend(error) => map_backend_error(error),
         PoolError::Timeout(timeout) => DatabaseFailure::Unavailable(DatabaseUnavailable {
             message: format!("connection pool timed out ({timeout:?})"),
             cause: None,

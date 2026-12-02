@@ -18,18 +18,27 @@ path = "src/bin/migrate.rs"
 cqrs-core = { path = "../libs/cqrs-core" }
 unit-of-work-core = { path = "../libs/unit-of-work-core" }
 bytes = { workspace = true }
-deadpool-postgres = { workspace = true }
-rustls = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true }
-tokio-postgres = { workspace = true }
-tokio-postgres-rustls = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }
+
+# Natively: the pool, TLS to the origin, and tokio's full runtime (sockets, the migrator's `main`).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+deadpool-postgres = { workspace = true }
+rustls = { workspace = true }
+tokio = { workspace = true, features = ["full"] }
+tokio-postgres = { workspace = true }
+tokio-postgres-rustls = { workspace = true }
 webpki-roots = { workspace = true }
+
+# In a Worker: the driver without its socket runtime; the platform hands in connected clients.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+deadpool = { version = "=0.13.1", default-features = false, features = ["managed"] }
+tokio-postgres = { version = "=0.7.18", default-features = false, features = ["with-uuid-1", "with-time-0_3", "with-serde_json-1", "js"] }
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }

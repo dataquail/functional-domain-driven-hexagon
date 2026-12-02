@@ -17,11 +17,13 @@ pub trait IssuerTransport: Send + Sync + 'static {
     ) -> Result<Response<Vec<u8>>, IssuerTransportError>;
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, Clone)]
 pub struct ReqwestIssuerTransport {
     client: reqwest::Client,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ReqwestIssuerTransport {
     pub fn new() -> Result<Self, IssuerTransportError> {
         reqwest::Client::builder()
@@ -32,12 +34,14 @@ impl ReqwestIssuerTransport {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn unreachable_issuer(error: reqwest::Error) -> IssuerTransportError {
     IssuerTransportError {
         message: error.to_string(),
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[async_trait]
 impl IssuerTransport for ReqwestIssuerTransport {
     async fn fetch(

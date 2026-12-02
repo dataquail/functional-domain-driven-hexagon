@@ -2,6 +2,7 @@
 
 mod client;
 mod config;
+mod connection;
 mod decode;
 mod error;
 mod identifier;
@@ -9,11 +10,14 @@ pub mod migrator;
 mod params;
 pub mod rows;
 mod scope;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod testing;
 mod translate;
 
 pub use client::Database;
 pub use config::{Config, PoolSettings, StatementMode, requires_tls};
+#[cfg(target_arch = "wasm32")]
+pub use connection::{Connect, ConnectError, ConnectFuture};
 pub use decode::FromRow;
 pub use error::{
     DatabaseDefect, DatabaseError, DatabaseErrorKind, DatabaseFailure, DatabaseUnavailable,

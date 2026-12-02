@@ -242,10 +242,11 @@ pool. It knows no module and no HTTP: everything else speaks its client and row-
 bytes is the driver's parameter-encoding buffer (ToSql) and url parses DATABASE_URL into the pool \
 config — both are the driver's own vocabulary, not a new concern. cqrs-core and unit-of-work-core \
 (serde + thiserror only) name the Failure and PersistenceUnavailable that translate_database_errors \
-turns a DatabaseFailure into, so a query in an application crate translates without platform-infra."""
+turns a DatabaseFailure into, so a query in an application crate translates without platform-infra. \
+In a Worker (wasm32) deadpool's generic pool holds the clients the platform connects (ADR-0043)."""
 workspace = ["unit-of-work", "cqrs-core", "unit-of-work-core"]
 external = [
-  "tokio-postgres", "deadpool-postgres", "tokio-postgres-rustls", "rustls", "webpki-roots", "bytes", "url",
+  "tokio-postgres", "deadpool-postgres", "deadpool", "tokio-postgres-rustls", "rustls", "webpki-roots", "bytes", "url",
   "serde", "serde_json", "thiserror", "uuid", "time", "tokio", "tracing", "futures", "async-trait",
 ]
 dev_external = ["pretty_assertions", "tokio"]
@@ -305,6 +306,22 @@ workspace = ["app", "platform-infra", "jobs", "database", "kernel"]
 external = ["tokio", "axum", "tower", "tower-http", "tracing", "tracing-subscriber", "futures", "serde_json", "thiserror"]
 dev_external = ["pretty_assertions", "tokio"]
 probe = { path = "crates/platform-native", dependency = "todos-module" }
+
+[[crate]]
+id = "platform-worker"
+path = "crates/platform-worker"
+package = "platform-worker"
+message = """
+platform-worker is the Cloudflare Worker entrypoint (ADR-0043, proposed): workers-rs serving app's \
+router, the queue consumer and the crons, one application per invocation. Beside platform-native's \
+names it takes cqrs (the envelope a queue carries) and the driver, since it opens the connections \
+the database crate pools inside a Worker — never a module directly."""
+workspace = ["app", "platform-infra", "database", "cqrs"]
+external = [
+  "worker", "tokio-postgres", "axum", "http", "http-body-util", "tower-service", "async-trait", "futures",
+  "serde_json", "tracing", "tracing-subscriber", "getrandom_04", "getrandom", "time", "uuid",
+]
+probe = { path = "crates/platform-worker", dependency = "todos-module" }
 
 [[crate]]
 id = "test-support"

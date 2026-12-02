@@ -2,10 +2,10 @@ use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use deadpool_postgres::Object;
 use tokio::sync::{Mutex, MutexGuard};
 
 use crate::config::StatementMode;
+use crate::connection::{Pooled as Object, discard};
 use crate::error::{DatabaseFailure, map_sql_error};
 
 tokio::task_local! {
@@ -57,7 +57,7 @@ impl ScopeState {
 impl Drop for ScopeInner {
     fn drop(&mut self) {
         if let Some(connection) = self.state.get_mut().connection.take() {
-            drop(Object::take(connection));
+            discard(connection);
         }
     }
 }
@@ -163,7 +163,7 @@ impl ConnectionScope {
             }
             Err(error) => {
                 if let Some(connection) = state.connection.take() {
-                    drop(Object::take(connection));
+                    discard(connection);
                 }
                 return Err(map_sql_error(error));
             }

@@ -1,0 +1,83 @@
+// SPIKE (ADR-0043, proposed): the stack with the Rust server Worker in place of the TS one.
+// Kept as .ts.txt: @org/infra's manifest admits no spike file in src/stack/ and forbids default
+// exports there, and the repo-wide deny keeps Alchemy inside @org/infra. To run it, copy it to
+// packages/infra/src/stack/rust-server.spike.ts (uncommitted), run `worker-build --release` in
+// crates/platform-worker, then from packages/infra with Node 24:
+//   ./node_modules/.bin/alchemy dev src/stack/rust-server.spike.ts --env-file <file>
+import * as Alchemy from "alchemy";
+import * as Cloudflare from "alchemy/Cloudflare";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as Path from "effect/Path";
+
+import { appDatabase } from "./databases";
+import { stackProviders } from "./providers";
+import { domainEventsDeadLetterQueue, domainEventsQueue } from "./queues";
+import { identityWorker, webWorker } from "./workers";
+
+const RUST_SERVER_ENTRY = Effect.gen(function* () {
+  const path = yield* Path.Path;
+
+  return yield* Effect.orDie(
+    path.fromFileUrl(new URL("../../../../crates/platform-worker/build/index.js", import.meta.url)),
+  );
+});
+
+const HOURLY = "0 * * * *";
+const EVERY_MINUTE = "* * * * *";
+
+const rustServerWorker = Effect.fn("rustServerWorker")(function* (identity: Cloudflare.Worker) {
+  const deadLetters = yield* domainEventsDeadLetterQueue;
+  const domainEvents = yield* domainEventsQueue;
+
+  const server = yield* Cloudflare.Worker("server", {
+    main: yield* RUST_SERVER_ENTRY,
+    // worker-build's output is runtime-ready: index.js + index_bg.wasm, uploaded byte for byte.
+    bundle: false,
+    dev: { port: 3001, strictPort: true },
+    crons: [HOURLY, EVERY_MINUTE],
+    limits: { cpuMs: 100 },
+    env: {
+      APP_DB: yield* appDatabase,
+      IDENTITY: identity,
+      DOMAIN_EVENTS: domainEvents,
+      DOMAIN_EVENTS_DEAD_LETTER_QUEUE: deadLetters.queueName,
+      APP_URL: yield* Config.String("APP_URL"),
+      IDENTITY_ISSUER: yield* Config.String("IDENTITY_ISSUER"),
+      IDENTITY_CLIENT_ID: yield* Config.String("IDENTITY_CLIENT_ID"),
+      IDENTITY_CLIENT_SECRET: yield* Config.Redacted("IDENTITY_CLIENT_SECRET"),
+      SESSION_COOKIE_SECRET: yield* Config.Redacted("SESSION_COOKIE_SECRET"),
+      STRIPE_SECRET_KEY: yield* Config.Redacted("STRIPE_SECRET_KEY"),
+      STRIPE_WEBHOOK_SECRET: yield* Config.Redacted("STRIPE_WEBHOOK_SECRET"),
+      STRIPE_PRICE_ID_DEFAULT: yield* Config.String("STRIPE_PRICE_ID_DEFAULT"),
+      MAILER: "log",
+    },
+  });
+
+  yield* Cloudflare.Queues.Consumer("domain-events-consumer", {
+    queueId: domainEvents.queueId,
+    scriptName: server.workerName,
+    deadLetterQueue: deadLetters.queueName,
+    settings: { batchSize: 10, maxRetries: 10 },
+  });
+  yield* Cloudflare.Queues.Consumer("domain-events-dead-letter-consumer", {
+    queueId: deadLetters.queueId,
+    scriptName: server.workerName,
+    settings: { batchSize: 10, maxRetries: 3 },
+  });
+
+  return server;
+});
+
+export default Alchemy.Stack(
+  "hexagon-rust-spike",
+  { providers: stackProviders, state: Alchemy.localState() },
+  Effect.gen(function* () {
+    if (!(yield* Alchemy.ALCHEMY_DEV)) return yield* Effect.die("the Rust spike stack is dev-only");
+    const identity = yield* identityWorker;
+    const server = yield* rustServerWorker(identity);
+    const web = yield* webWorker(server);
+
+    return { serverUrl: server.url, webUrl: web.url, identityUrl: identity.url };
+  }),
+);

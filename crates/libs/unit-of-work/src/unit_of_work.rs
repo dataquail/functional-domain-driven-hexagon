@@ -326,6 +326,7 @@ async fn undo_savepoint(scope: &Scope, depth: usize, buffered_on_entry: usize) {
 
 /// The work is already durable, so a caller that goes away must not take its reactions with it:
 /// they run on a task of their own, which also puts them outside the committed scope.
+#[cfg(not(target_arch = "wasm32"))]
 async fn run_after_commit(deferred: Vec<Deferred>) {
     if deferred.is_empty() {
         return;
@@ -337,6 +338,15 @@ async fn run_after_commit(deferred: Vec<Deferred>) {
     });
     if let Err(error) = drained.await {
         tracing::error!(%error, "running after-commit reactions failed");
+    }
+}
+
+/// A Worker has no runtime to spawn on, and workerd never cancels an invocation's future when
+/// its caller hangs up, so the reactions run inline, still outside the committed scope.
+#[cfg(target_arch = "wasm32")]
+async fn run_after_commit(deferred: Vec<Deferred>) {
+    for drain in deferred {
+        drain().await;
     }
 }
 
