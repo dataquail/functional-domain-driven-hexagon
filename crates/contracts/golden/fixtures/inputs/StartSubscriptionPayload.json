@@ -1,0 +1,6 @@
+[
+  { "input": {}, "ok": true, "decoded": "{}" },
+  { "input": { "priceId": "ignored" }, "ok": true, "decoded": "{\"priceId\":\"ignored\"}" },
+  { "input": null, "ok": false, "issue": "Expected object | array" },
+  { "input": [], "ok": true, "decoded": "{}" }
+]

@@ -1,0 +1,6 @@
+[
+  "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f72\",\"email\":\"ada@example.com\",\"address\":{\"country\":\"GB\",\"street\":\"1 Analytical Way\",\"postalCode\":\"N1 9GU\"},\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"updatedAt\":\"2024-06-30T23:59:59.000Z\"}",
+  "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f72\",\"email\":\"ada@example.com\",\"address\":null,\"createdAt\":\"1970-01-01T00:00:00.000Z\",\"updatedAt\":\"1970-01-01T00:00:00.000Z\"}",
+  "{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f72\"}",
+  "{\"users\":[{\"id\":\"0190a3c2-5f1e-7c4b-9d2a-1b3c4d5e6f72\",\"email\":\"ada@example.com\",\"address\":{\"country\":\"GB\",\"street\":\"1 Analytical Way\",\"postalCode\":\"N1 9GU\"},\"createdAt\":\"2024-01-02T03:04:05.006Z\",\"updatedAt\":\"2024-06-30T23:59:59.000Z\"}],\"page\":1,\"pageSize\":20,\"total\":41}"
+]

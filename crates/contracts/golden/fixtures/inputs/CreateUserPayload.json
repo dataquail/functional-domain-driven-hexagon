@@ -1,0 +1,62 @@
+[
+  {
+    "input": { "email": "a@b", "country": "GB", "street": "ab", "postalCode": "ab" },
+    "ok": true,
+    "decoded": "{\"email\":\"a@b\",\"country\":\"GB\",\"street\":\"ab\",\"postalCode\":\"ab\"}"
+  },
+  {
+    "input": { "email": "ab", "country": "GB", "street": "ab", "postalCode": "ab" },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 3\n  at [\"email\"]"
+  },
+  {
+    "input": {
+      "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "country": "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "street": "ssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "postalCode": "pppppppppp"
+    },
+    "ok": true,
+    "decoded": "{\"email\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"country\":\"GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG\",\"street\":\"ssssssssssssssssssssssssssssssssssssssssssssssssss\",\"postalCode\":\"pppppppppp\"}"
+  },
+  {
+    "input": {
+      "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "country": "GB",
+      "street": "ab",
+      "postalCode": "ab"
+    },
+    "ok": false,
+    "issue": "Expected a value with a length of at most 255\n  at [\"email\"]"
+  },
+  {
+    "input": { "email": "a@b", "country": "G", "street": "ab", "postalCode": "ab" },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 2\n  at [\"country\"]"
+  },
+  {
+    "input": { "email": "a@b", "country": "GB", "street": "ab", "postalCode": "ppppppppppp" },
+    "ok": false,
+    "issue": "Expected a value with a length of at most 10\n  at [\"postalCode\"]"
+  },
+  {
+    "input": { "email": "😀😀", "country": "GB", "street": "ab", "postalCode": "ab" },
+    "ok": true,
+    "decoded": "{\"email\":\"😀😀\",\"country\":\"GB\",\"street\":\"ab\",\"postalCode\":\"ab\"}"
+  },
+  {
+    "input": { "email": "😀", "country": "GB", "street": "ab", "postalCode": "ab" },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 3\n  at [\"email\"]"
+  },
+  {
+    "input": { "email": "  a  ", "country": "GB", "street": "ab", "postalCode": "ab" },
+    "ok": true,
+    "decoded": "{\"email\":\"  a  \",\"country\":\"GB\",\"street\":\"ab\",\"postalCode\":\"ab\"}"
+  },
+  {
+    "input": { "email": "a@b", "country": "GB", "street": "ab" },
+    "ok": false,
+    "issue": "Missing key\n  at [\"postalCode\"]"
+  }
+]

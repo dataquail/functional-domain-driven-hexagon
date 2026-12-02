@@ -1,0 +1,5 @@
+[
+  "{\"device_code\":\"dc_secret\",\"user_code\":\"ABCD-2345\",\"verification_uri\":\"https://app.example.com/device\",\"verification_uri_complete\":\"https://app.example.com/device?code=ABCD-2345\",\"interval\":5,\"expires_in\":600}",
+  "{\"access_token\":\"pat_xyz\",\"token_type\":\"Bearer\",\"expires_at\":\"2024-06-30T23:59:59.000Z\"}",
+  "{\"access_token\":\"pat_xyz\",\"token_type\":\"Bearer\",\"expires_at\":null}"
+]

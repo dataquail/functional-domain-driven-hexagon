@@ -1,0 +1,18 @@
+[
+  {
+    "input": { "title": " t ", "completed": true },
+    "ok": true,
+    "decoded": "{\"title\":\"t\",\"completed\":true}"
+  },
+  {
+    "input": { "title": "t", "completed": "true" },
+    "ok": false,
+    "issue": "Expected boolean\n  at [\"completed\"]"
+  },
+  { "input": { "title": "t" }, "ok": false, "issue": "Missing key\n  at [\"completed\"]" },
+  {
+    "input": { "title": " ", "completed": false },
+    "ok": false,
+    "issue": "Expected a value with a length of at least 1\n  at [\"title\"]"
+  }
+]

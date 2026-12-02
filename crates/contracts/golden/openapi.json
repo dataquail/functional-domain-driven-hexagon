@@ -1,0 +1,2430 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Api", "version": "0.0.1" },
+  "paths": {
+    "/orgs/{orgId}/todos": {
+      "get": {
+        "tags": ["todos"],
+        "operationId": "todos.get",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/TodoEncoded" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["todos"],
+        "operationId": "todos.create",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Todo",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TodoEncoded" } }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateTodoPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/orgs/{orgId}/todos/{id}": {
+      "put": {
+        "tags": ["todos"],
+        "operationId": "todos.update",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "id", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Todo",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TodoEncoded" } }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "TodoNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TodoNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateTodoPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      },
+      "delete": {
+        "tags": ["todos"],
+        "operationId": "todos.delete",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "id", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "TodoNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TodoNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": ["user"],
+        "operationId": "user.find",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "string" }, "required": true },
+          { "name": "pageSize", "in": "query", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "PaginatedUsers",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PaginatedUsersEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["user"],
+        "operationId": "user.create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CreateUserResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateUserResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "409": {
+            "description": "UserAlreadyExistsError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserAlreadyExistsErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateUserPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/users/{id}": {
+      "delete": {
+        "tags": ["user"],
+        "operationId": "user.delete",
+        "parameters": [
+          { "name": "id", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "404": {
+            "description": "UserNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs": {
+      "get": {
+        "tags": ["organization"],
+        "operationId": "organization.findMine",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/MyOrganizationEncoded" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["organization"],
+        "operationId": "organization.create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CreateOrganizationResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateOrganizationResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "409": {
+            "description": "SuperAdminCannotOwnOrganizationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuperAdminCannotOwnOrganizationErrorEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateOrganizationPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/orgs/{id}": {
+      "delete": {
+        "tags": ["organization"],
+        "operationId": "organization.softDelete",
+        "parameters": [
+          { "name": "id", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{id}/restore": {
+      "post": {
+        "tags": ["organization"],
+        "operationId": "organization.restore",
+        "parameters": [
+          { "name": "id", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "409": {
+            "description": "OrganizationNotDeletedError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationNotDeletedErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/invitations": {
+      "post": {
+        "tags": ["organization"],
+        "operationId": "organization.inviteUser",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "InviteUserResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InviteUserResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/InviteUserPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      },
+      "get": {
+        "tags": ["organization"],
+        "operationId": "organization.findInvitations",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "PendingInvitationsResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PendingInvitationsResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/invitations/{invitationId}": {
+      "delete": {
+        "tags": ["organization"],
+        "operationId": "organization.revokeInvitation",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "invitationId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError | InvitationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" },
+                    { "$ref": "#/components/schemas/InvitationNotFoundErrorEncoded" }
+                  ]
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "InvitationGoneError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvitationGoneErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/invitations/{invitationId}/resend": {
+      "post": {
+        "tags": ["organization"],
+        "operationId": "organization.resendInvitation",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "invitationId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError | InvitationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" },
+                    { "$ref": "#/components/schemas/InvitationNotFoundErrorEncoded" }
+                  ]
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "InvitationGoneError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvitationGoneErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/members/{userId}": {
+      "delete": {
+        "tags": ["organization"],
+        "operationId": "organization.removeMember",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "userId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError | MembershipNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" },
+                    { "$ref": "#/components/schemas/MembershipNotFoundErrorEncoded" }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/members": {
+      "get": {
+        "tags": ["organization"],
+        "operationId": "organization.findMembers",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OrganizationMembersResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationMembersResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/members/{userId}/admin": {
+      "post": {
+        "tags": ["organization"],
+        "operationId": "organization.promoteMember",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "userId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "409": {
+            "description": "OrganizationRoleConflictError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationRoleConflictErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["organization"],
+        "operationId": "organization.demoteMember",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "userId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "OrganizationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "409": {
+            "description": "OrganizationRoleConflictError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationRoleConflictErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/leave": {
+      "post": {
+        "tags": ["organization"],
+        "operationId": "organization.leave",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "404": {
+            "description": "MembershipNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MembershipNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orgs": {
+      "get": {
+        "tags": ["organizationAdmin"],
+        "operationId": "organizationAdmin.findAll",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "string" }, "required": true },
+          { "name": "pageSize", "in": "query", "schema": { "type": "string" }, "required": true },
+          {
+            "name": "includeDeleted",
+            "in": "query",
+            "schema": {
+              "anyOf": [{ "type": "string", "enum": ["true", "false"] }, { "type": "null" }]
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "PaginatedOrganizations",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PaginatedOrganizationsEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invitations/{token}/accept": {
+      "post": {
+        "tags": ["invitations"],
+        "operationId": "invitations.accept",
+        "parameters": [
+          { "name": "token", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "AcceptInvitationResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AcceptInvitationResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "404": {
+            "description": "InvitationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvitationNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "409": {
+            "description": "SuperAdminCannotOwnOrganizationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuperAdminCannotOwnOrganizationErrorEncoded"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "InvitationGoneError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvitationGoneErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "get": {
+        "tags": ["auth"],
+        "operationId": "auth.login",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "500": {
+            "description": "The server has encountered a situation it doesn't know how to handle",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InternalServerErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/callback": {
+      "get": {
+        "tags": ["auth"],
+        "operationId": "auth.callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "required": false
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "required": false
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "required": false
+          },
+          {
+            "name": "error_description",
+            "in": "query",
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "500": {
+            "description": "The server has encountered a situation it doesn't know how to handle",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InternalServerErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "get": {
+        "tags": ["auth"],
+        "operationId": "auth.logout",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "500": {
+            "description": "The server has encountered a situation it doesn't know how to handle",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InternalServerErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["authSession"],
+        "operationId": "authSession.me",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CurrentUserResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CurrentUserResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/tokens": {
+      "post": {
+        "tags": ["authTokens"],
+        "operationId": "authTokens.create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CreateApiTokenResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateApiTokenResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateApiTokenPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      },
+      "get": {
+        "tags": ["authTokens"],
+        "operationId": "authTokens.list",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ApiTokenSummaryEncoded" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/tokens/{id}": {
+      "delete": {
+        "tags": ["authTokens"],
+        "operationId": "authTokens.revoke",
+        "parameters": [
+          { "name": "id", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource could not be found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NotFoundEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/device/approve": {
+      "post": {
+        "tags": ["authDevice"],
+        "operationId": "authDevice.approve",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource could not be found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NotFoundEncoded" } }
+            }
+          },
+          "410": {
+            "description": "The requested resource is no longer available and will not be available again",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/GoneEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeviceApprovalPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/orgs/{orgId}/billing/subscriptions": {
+      "post": {
+        "tags": ["billing"],
+        "operationId": "billing.startSubscription",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "SubscriptionResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "409": {
+            "description": "SubscriptionAlreadyExistsError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionAlreadyExistsErrorEncoded" }
+              }
+            }
+          },
+          "502": {
+            "description": "The server, while acting as a gateway or proxy, received an invalid response from the upstream server",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BadGatewayEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StartSubscriptionPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/orgs/{orgId}/billing/subscriptions/current": {
+      "get": {
+        "tags": ["billing"],
+        "operationId": "billing.getCurrentSubscription",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "SubscriptionResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "SubscriptionNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["billing"],
+        "operationId": "billing.cancelSubscription",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "SubscriptionResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionResponseEncoded" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "SubscriptionNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "502": {
+            "description": "The server, while acting as a gateway or proxy, received an invalid response from the upstream server",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BadGatewayEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/stripe": {
+      "post": {
+        "tags": ["billingWebhooks"],
+        "operationId": "billingWebhooks.handleStripeWebhook",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "400": {
+            "description": "The request was invalid or cannot be otherwise served",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BadRequestEncoded" } }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cli/device/start": {
+      "post": {
+        "tags": ["cliAuth"],
+        "operationId": "cliAuth.deviceStart",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "DeviceStartResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DeviceStartResponseEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cli/device/token": {
+      "post": {
+        "tags": ["cliAuth"],
+        "operationId": "cliAuth.deviceToken",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "DeviceTokenResponse",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DeviceTokenResponseEncoded" }
+              }
+            }
+          },
+          "400": {
+            "description": "DeviceAuthorizationPending | DeviceTokenExpired | DeviceCodeNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    { "$ref": "#/components/schemas/DeviceAuthorizationPendingEncoded" },
+                    { "$ref": "#/components/schemas/DeviceTokenExpiredEncoded" },
+                    { "$ref": "#/components/schemas/DeviceCodeNotFoundEncoded" }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeviceTokenPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/cli/orgs": {
+      "get": {
+        "tags": ["cliOrganization"],
+        "operationId": "cliOrganization.listMine",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/CliOrganizationEncoded" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cli/orgs/{orgId}/todos": {
+      "get": {
+        "tags": ["cliTodos"],
+        "operationId": "cliTodos.list",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/CliTodoEncoded" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["cliTodos"],
+        "operationId": "cliTodos.create",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CliTodo",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CliTodoEncoded" } }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CliCreateTodoPayloadEncoded" }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/cli/orgs/{orgId}/todos/{id}/complete": {
+      "post": {
+        "tags": ["cliTodos"],
+        "operationId": "cliTodos.complete",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "id", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CliTodo",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CliTodoEncoded" } }
+            }
+          },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "CliTodoNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CliTodoNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cli/orgs/{orgId}/todos/{id}": {
+      "delete": {
+        "tags": ["cliTodos"],
+        "operationId": "cliTodos.remove",
+        "parameters": [
+          { "name": "orgId", "in": "path", "schema": { "type": "string" }, "required": true },
+          { "name": "id", "in": "path", "schema": { "type": "string" }, "required": true }
+        ],
+        "security": [],
+        "responses": {
+          "200": { "description": "<No Content>" },
+          "401": {
+            "description": "Authentication is required and has failed or has not been provided",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnauthorizedEncoded" }
+              }
+            }
+          },
+          "403": {
+            "description": "The server understood the request but refuses to authorize it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ForbiddenEncoded" } }
+            }
+          },
+          "404": {
+            "description": "CliTodoNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CliTodoNotFoundErrorEncoded" }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not ready to handle the request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServiceUnavailableEncoded" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "UnauthorizedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["Unauthorized"] },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "ServiceUnavailableEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["ServiceUnavailable"] },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "CliTodoNotFoundErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["CliTodoNotFoundError"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "message"],
+        "additionalProperties": false
+      },
+      "ForbiddenEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["Forbidden"] },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "CliTodoEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "completed": { "type": "boolean" }
+        },
+        "required": ["id", "title", "completed"],
+        "additionalProperties": false
+      },
+      "CliCreateTodoPayloadEncoded": {
+        "type": "object",
+        "properties": { "title": { "type": "string" } },
+        "required": ["title"],
+        "additionalProperties": false
+      },
+      "CliOrganizationEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "isAdmin": { "type": "boolean" }
+        },
+        "required": ["id", "name", "isAdmin"],
+        "additionalProperties": false
+      },
+      "DeviceCodeNotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["DeviceCodeNotFound"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "message"],
+        "additionalProperties": false
+      },
+      "DeviceTokenExpiredEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["DeviceTokenExpired"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "message"],
+        "additionalProperties": false
+      },
+      "DeviceAuthorizationPendingEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["DeviceAuthorizationPending"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "message"],
+        "additionalProperties": false
+      },
+      "DeviceTokenResponseEncoded": {
+        "type": "object",
+        "properties": {
+          "access_token": { "type": "string" },
+          "token_type": { "type": "string", "enum": ["Bearer"] },
+          "expires_at": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["access_token", "token_type", "expires_at"],
+        "additionalProperties": false
+      },
+      "DeviceTokenPayloadEncoded": {
+        "type": "object",
+        "properties": { "device_code": { "type": "string" } },
+        "required": ["device_code"],
+        "additionalProperties": false
+      },
+      "DeviceStartResponseEncoded": {
+        "type": "object",
+        "properties": {
+          "device_code": { "type": "string" },
+          "user_code": { "type": "string" },
+          "verification_uri": { "type": "string" },
+          "verification_uri_complete": { "type": "string" },
+          "interval": { "type": "integer" },
+          "expires_in": { "type": "integer" }
+        },
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "interval",
+          "expires_in"
+        ],
+        "additionalProperties": false
+      },
+      "BadRequestEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["BadRequest"] },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "SubscriptionNotFoundErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["SubscriptionNotFoundError"] },
+          "organizationId": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "organizationId", "message"],
+        "additionalProperties": false
+      },
+      "BadGatewayEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["BadGateway"] },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "SubscriptionResponseEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "organizationId": { "type": "string" },
+          "status": { "type": "string" },
+          "currentPeriodEnd": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["id", "organizationId", "status", "currentPeriodEnd"],
+        "additionalProperties": false
+      },
+      "SubscriptionAlreadyExistsErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["SubscriptionAlreadyExistsError"] },
+          "organizationId": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "organizationId", "message"],
+        "additionalProperties": false
+      },
+      "StartSubscriptionPayloadEncoded": { "not": { "type": "null" } },
+      "GoneEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["Gone"] },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "NotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["NotFound"] },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "DeviceApprovalPayloadEncoded": {
+        "type": "object",
+        "properties": { "userCode": { "type": "string", "minLength": 1, "maxLength": 32 } },
+        "required": ["userCode"],
+        "additionalProperties": false
+      },
+      "ApiTokenSummaryEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "prefix": { "type": "string" },
+          "expiresAt": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "createdAt": { "type": "string" },
+          "lastUsedAt": { "type": "string" }
+        },
+        "required": ["id", "label", "prefix", "expiresAt", "createdAt", "lastUsedAt"],
+        "additionalProperties": false
+      },
+      "CreateApiTokenResponseEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "token": { "type": "string" },
+          "prefix": { "type": "string" },
+          "expiresAt": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["id", "token", "prefix", "expiresAt"],
+        "additionalProperties": false
+      },
+      "CreateApiTokenPayloadEncoded": {
+        "type": "object",
+        "properties": {
+          "label": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "expiresInDays": {
+            "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 3650 }, { "type": "null" }]
+          }
+        },
+        "required": ["label"],
+        "additionalProperties": false
+      },
+      "CurrentUserResponseEncoded": {
+        "type": "object",
+        "properties": { "userId": { "type": "string" }, "isSuperAdmin": { "type": "boolean" } },
+        "required": ["userId", "isSuperAdmin"],
+        "additionalProperties": false
+      },
+      "InternalServerErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["InternalServerError"] },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "SuperAdminCannotOwnOrganizationErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["SuperAdminCannotOwnOrganizationError"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "message"],
+        "additionalProperties": false
+      },
+      "InvitationGoneErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["InvitationGoneError"] },
+          "reason": { "type": "string", "enum": ["accepted", "revoked", "expired"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "reason", "message"],
+        "additionalProperties": false
+      },
+      "InvitationNotFoundErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["InvitationNotFoundError"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "message"],
+        "additionalProperties": false
+      },
+      "AcceptInvitationResponseEncoded": {
+        "type": "object",
+        "properties": { "organizationId": { "type": "string" } },
+        "required": ["organizationId"],
+        "additionalProperties": false
+      },
+      "PaginatedOrganizationsEncoded": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OrganizationEncoded" }
+          },
+          "page": { "type": "integer" },
+          "pageSize": { "type": "integer" },
+          "total": { "type": "integer" }
+        },
+        "required": ["organizations", "page", "pageSize", "total"],
+        "additionalProperties": false
+      },
+      "OrganizationEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" },
+          "deletedAt": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["id", "name", "createdAt", "updatedAt", "deletedAt"],
+        "additionalProperties": false
+      },
+      "MembershipNotFoundErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["MembershipNotFoundError"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "message"],
+        "additionalProperties": false
+      },
+      "OrganizationRoleConflictErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["OrganizationRoleConflictError"] },
+          "reason": { "type": "string", "enum": ["already_admin", "not_admin"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "reason", "message"],
+        "additionalProperties": false
+      },
+      "OrganizationNotFoundErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["OrganizationNotFoundError"] },
+          "organizationId": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "organizationId", "message"],
+        "additionalProperties": false
+      },
+      "OrganizationMembersResponseEncoded": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OrganizationMemberEncoded" }
+          }
+        },
+        "required": ["members"],
+        "additionalProperties": false
+      },
+      "OrganizationMemberEncoded": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string" },
+          "email": { "type": "string" },
+          "joinedAt": { "type": "string" },
+          "isAdmin": { "type": "boolean" }
+        },
+        "required": ["userId", "email", "joinedAt", "isAdmin"],
+        "additionalProperties": false
+      },
+      "PendingInvitationsResponseEncoded": {
+        "type": "object",
+        "properties": {
+          "invitations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PendingInvitationEncoded" }
+          }
+        },
+        "required": ["invitations"],
+        "additionalProperties": false
+      },
+      "PendingInvitationEncoded": {
+        "type": "object",
+        "properties": {
+          "invitationId": { "type": "string" },
+          "inviteeEmail": { "type": "string" },
+          "status": { "type": "string", "enum": ["pending", "expired"] },
+          "expiresAt": { "type": "string" },
+          "createdAt": { "type": "string" }
+        },
+        "required": ["invitationId", "inviteeEmail", "status", "expiresAt", "createdAt"],
+        "additionalProperties": false
+      },
+      "InviteUserResponseEncoded": {
+        "type": "object",
+        "properties": { "invitationId": { "type": "string" } },
+        "required": ["invitationId"],
+        "additionalProperties": false
+      },
+      "InviteUserPayloadEncoded": {
+        "type": "object",
+        "properties": { "email": { "type": "string", "minLength": 2, "maxLength": 320 } },
+        "required": ["email"],
+        "additionalProperties": false
+      },
+      "OrganizationNotDeletedErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["OrganizationNotDeletedError"] },
+          "organizationId": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "organizationId", "message"],
+        "additionalProperties": false
+      },
+      "CreateOrganizationResponseEncoded": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "CreateOrganizationPayloadEncoded": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 255 } },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "MyOrganizationEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" },
+          "deletedAt": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "isAdmin": { "type": "boolean" }
+        },
+        "required": ["id", "name", "createdAt", "updatedAt", "deletedAt", "isAdmin"],
+        "additionalProperties": false
+      },
+      "UserNotFoundErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["UserNotFoundError"] },
+          "userId": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "userId", "message"],
+        "additionalProperties": false
+      },
+      "UserAlreadyExistsErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["UserAlreadyExistsError"] },
+          "email": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "email", "message"],
+        "additionalProperties": false
+      },
+      "CreateUserResponseEncoded": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "CreateUserPayloadEncoded": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "minLength": 2, "maxLength": 255 },
+          "country": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "street": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "postalCode": { "type": "string", "minLength": 1, "maxLength": 10 }
+        },
+        "required": ["email", "country", "street", "postalCode"],
+        "additionalProperties": false
+      },
+      "PaginatedUsersEncoded": {
+        "type": "object",
+        "properties": {
+          "users": { "type": "array", "items": { "$ref": "#/components/schemas/UserEncoded" } },
+          "page": { "type": "integer" },
+          "pageSize": { "type": "integer" },
+          "total": { "type": "integer" }
+        },
+        "required": ["users", "page", "pageSize", "total"],
+        "additionalProperties": false
+      },
+      "UserEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string" },
+          "address": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "country": { "type": "string" },
+                  "street": { "type": "string" },
+                  "postalCode": { "type": "string" }
+                },
+                "required": ["country", "street", "postalCode"],
+                "additionalProperties": false
+              },
+              { "type": "null" }
+            ]
+          },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" }
+        },
+        "required": ["id", "email", "address", "createdAt", "updatedAt"],
+        "additionalProperties": false
+      },
+      "TodoNotFoundErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["TodoNotFoundError"] },
+          "message": { "type": "string" }
+        },
+        "required": ["_tag", "message"],
+        "additionalProperties": false
+      },
+      "TodoEncoded": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "completed": { "type": "boolean" }
+        },
+        "required": ["id", "title", "completed"],
+        "additionalProperties": false
+      },
+      "UpdateTodoPayloadEncoded": {
+        "type": "object",
+        "properties": { "title": { "type": "string" }, "completed": { "type": "boolean" } },
+        "required": ["title", "completed"],
+        "additionalProperties": false
+      },
+      "CreateTodoPayloadEncoded": {
+        "type": "object",
+        "properties": { "title": { "type": "string" } },
+        "required": ["title"],
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {}
+  },
+  "security": [],
+  "tags": [
+    { "name": "todos" },
+    { "name": "user" },
+    { "name": "organization" },
+    { "name": "organizationAdmin" },
+    { "name": "invitations" },
+    { "name": "auth" },
+    { "name": "authSession" },
+    { "name": "authTokens" },
+    { "name": "authDevice" },
+    { "name": "billing" },
+    { "name": "billingWebhooks" },
+    { "name": "cliAuth" },
+    { "name": "cliOrganization" },
+    { "name": "cliTodos" }
+  ]
+}
