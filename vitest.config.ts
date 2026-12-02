@@ -2,16 +2,15 @@ import { coverageConfigDefaults, defineConfig } from "vitest/config";
 
 // Coverage is a ROOT-level concern in Vitest workspace mode: a project config's
 // `test.coverage` is ignored, and a per-package run would drop every file
-// outside that package's own root — attributing @org/contracts and
-// @org/database to nothing even though the server suites are what exercise
-// them. So every coverage run goes through this config (`pnpm test:coverage:*`)
+// outside that package's own root — attributing @org/contracts to nothing even
+// though the web and identity suites are what exercise it. So every coverage run goes through this config (`pnpm test:coverage:*`)
 // as a root workspace run, writing a blob report that `pnpm coverage:merge`
 // folds into one number.
 //
-// Only the merged run gates. No single suite sees all the code — HTTP endpoints
-// are reachable only from the integration suite, command handlers only from the
-// unit suite — so thresholds checked on one blob run would fail on code the
-// other run covers.
+// Only the merged run gates. No single suite sees all the code — identity's
+// Better Auth port is reachable only from the integration suite — so thresholds
+// checked on one blob run would fail on code the other run covers. The Rust
+// server's coverage is `pnpm coverage:rust`, gated by coverage-rust.toml.
 const isMergedRun = process.argv.some((arg) => arg.startsWith("--merge-reports"));
 
 export default defineConfig({
@@ -22,11 +21,8 @@ export default defineConfig({
     projects: [
       "packages/components",
       "packages/contracts",
-      "packages/database",
       "packages/identity",
       "packages/infra",
-      "packages/jobs",
-      "packages/server",
       "packages/web",
     ],
     coverage: {
@@ -39,11 +35,8 @@ export default defineConfig({
       include: [
         "packages/components/{primitives,patterns,providers}/**/*.{ts,svelte}",
         "packages/contracts/src/**/*.ts",
-        "packages/database/src/**/*.ts",
         "packages/identity/src/**/*.ts",
         "packages/infra/src/**/*.ts",
-        "packages/jobs/src/**/*.ts",
-        "packages/server/src/**/*.{ts,tsx}",
         // Routes are framework surface, covered by acceptance.
         "packages/web/{features,services}/**/*.{ts,svelte}",
         "packages/web/src/{hooks.server.ts,lib/**/*.ts}",
@@ -57,16 +50,10 @@ export default defineConfig({
         // Test doubles: production-graph files that only a test constructs.
         // Counting them credits the number with code no user ever runs.
         "**/*-fake.ts",
-        // Process entrypoints. Every Vitest suite builds its own runtime from
-        // the same layers, so these run only under `pnpm dev`, the deployed
-        // process, or the Playwright acceptance tier.
-        "packages/server/src/platform/worker/main.ts",
-        "packages/database/src/scripts/**",
         // Resource declarations: only the Alchemy engine evaluates them, under
         // `alchemy dev` or a deploy.
         "packages/infra/src/stack/**",
         // Worker entrypoints run in workerd; `pnpm test:workers` is their test.
-        "packages/infra/src/platform/worker/**",
         "packages/identity/src/platform/worker/**",
         "packages/identity/src/scripts/**",
       ],
@@ -80,18 +67,6 @@ export default defineConfig({
             branches: 81,
             functions: 88,
             lines: 91,
-            "packages/server/src/**": {
-              statements: 90,
-              branches: 75,
-              functions: 85,
-              lines: 90,
-            },
-            "packages/database/src/**": {
-              statements: 54,
-              branches: 87,
-              functions: 44,
-              lines: 53,
-            },
             "packages/web/**": {
               statements: 90,
               branches: 86,
@@ -105,7 +80,6 @@ export default defineConfig({
               lines: 97,
             },
             "packages/contracts/src/**": { statements: 95, lines: 95 },
-            "packages/jobs/src/**": { statements: 80, lines: 80 },
           }
         : undefined,
     },

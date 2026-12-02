@@ -103,7 +103,7 @@ function ensureIdentityDatabase() {
 // Ahead of the seed, which writes the admin row into "user".users and needs both
 // schemas to exist.
 function migrate() {
-  for (const args of [["db:migrate"], ["--filter", "@org/database", "db:migrate:test"]]) {
+  for (const args of [["db:migrate"], ["db:migrate:test"]]) {
     const result = spawnSync("pnpm", args, { cwd: ROOT, stdio: "inherit" });
     if (result.status !== 0) throw new Error(`pnpm ${args.join(" ")} failed`);
   }

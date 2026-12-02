@@ -1,6 +1,6 @@
 # Module crates
 
-One folder per bounded context (= `packages/server/src/modules/<feature>/`), each a set of crates
+One folder per bounded context, each a set of crates
 named `<module>-<tier>`. `role` (no HTTP) and `user` are the reference modules: copy their shape.
 `cargo xtask arch` enforces every rule below; its messages say what to do.
 

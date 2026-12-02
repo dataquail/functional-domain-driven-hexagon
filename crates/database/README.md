@@ -1,6 +1,6 @@
 # `database`
 
-The server half of `@org/database`: the pooled `tokio-postgres` client, explicit row decoding,
+The server's database kernel: the pooled `tokio-postgres` client, explicit row decoding,
 the `DatabaseError` / `DatabaseUnavailable` vocabulary, the ambient transaction connection, the
 migrations as SQL files, the migrator, and the integration-test database. The only crate that
 names the Postgres driver; everything a caller needs (`Row`, `ToSql`, `FromSql`, `Type`,
@@ -130,16 +130,15 @@ embedded with `include_str!` (`migrator::MIGRATIONS`), so the binary is self-con
 - **History lives in `public.effect_sql_migrations`**, the TypeScript migrator's own table, with
   its exact columns (`migration_id integer primary key`, `created_at timestamptz default now()`,
   `name text`) and the same ids and names. A database either migrator migrated is up to date for
-  the other, so cutover needs no baselining.
+  the other, so cutover needed no baselining.
 - `cargo run -p database --bin migrate -- migrate|reset [--test]` reads `DATABASE_URL`
   (`DATABASE_URL_TEST` with `--test`).
 
-**Schema parity** with the TypeScript migrator: `crates/database/scripts/schema-parity.sh`
-recreates two databases, migrates one with `pnpm -F @org/database db:migrate:test` and the other
-with the Rust binary, and diffs `pg_dump --schema-only --no-owner --no-privileges` of the module
-schemas. It exits non-zero on any difference. The only line it filters besides the dump header is
-`ALTER … SET (pg_attver=N)`, a per-creation column stamp this Postgres build writes on every table
-regardless of DDL.
+`pnpm db:migrate:app` / `db:migrate:test` / `db:reset` run the binary through
+`scripts/migrate-app.mjs`, which reads the repo's `.env` beneath the process environment. The
+binary refuses any argument it does not know, so `--test=false` fails instead of migrating
+`DATABASE_URL`. Schema parity with the TypeScript migrator was checked by a `pg_dump` diff until
+cutover deleted it.
 
 ## Test database
 
@@ -155,5 +154,4 @@ regardless of DDL.
 cargo test -p database -- --skip _integration_test                         # unit, no DB
 DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/rust_database_test \
   cargo test -p database -- _integration_test --test-threads=1             # integration
-crates/database/scripts/schema-parity.sh                                    # parity
 ```

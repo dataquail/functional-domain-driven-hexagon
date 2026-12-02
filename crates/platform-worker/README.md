@@ -1,7 +1,6 @@
 # `platform-worker`
 
-The production server: a Cloudflare Worker built with workers-rs (ADR-0043), the counterpart of
-`packages/server/src/platform/worker/main.ts`. A workspace member whose code and dependencies
+The production server: a Cloudflare Worker built with workers-rs (ADR-0043). A workspace member whose code and dependencies
 exist only on wasm32, so natively it is an empty crate. The stack's server Worker
 (`packages/infra/src/stack/workers.ts`) uploads its build as is.
 

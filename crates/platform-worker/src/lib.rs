@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 #![cfg(target_arch = "wasm32")]
-//! The server as a Cloudflare Worker (ADR-0043), the counterpart of
-//! `packages/server/src/platform/worker/main.ts`. Each `fetch`, `queue` and `scheduled`
+//! The server as a Cloudflare Worker (ADR-0043). Each `fetch`, `queue` and `scheduled`
 //! invocation builds the whole application over a pool of at most two connections opened through
 //! Hyperdrive, serves, settles its background work, and drops everything (ADR-0035).
 //!

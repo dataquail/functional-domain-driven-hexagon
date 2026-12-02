@@ -1,6 +1,6 @@
 # The organization module
 
-The port of `packages/server/src/modules/organization/`: organizations, their memberships,
+Organizations, their memberships,
 invitations and per-organization roles. It reaches `role` (whether a caller is a super-admin) and
 `user` (members' emails), each through an ACL adapter over that module's published query subset.
 

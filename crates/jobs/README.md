@@ -1,3 +1,3 @@
 # `jobs`
 
-The counterpart of `@org/jobs`: scheduled jobs as plain async functions, starting with purging expired sessions, run by the native host's cron.
+Scheduled jobs as plain async functions, starting with purging expired sessions, run by the server Worker's `scheduled` handler (`0 * * * *`).

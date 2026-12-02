@@ -51,8 +51,8 @@ const config: ViteUserConfig = {
       runIntegration || runWorkers
         ? [...configDefaults.exclude]
         : ["**/*.integration.test.ts", ...configDefaults.exclude],
-    // A package may legitimately have tests for only one suite (e.g. @org/jobs
-    // has integration tests but no unit tests), so an isolated per-package run
+    // A package may legitimately have tests for only one suite (e.g. @org/infra
+    // has smoke tests but no integration tests), so an isolated per-package run
     // of the other suite finds zero files. Don't treat that as a failure — the
     // integration global-setup, not an empty file set, is what enforces "fail,
     // don't skip" when the DB is missing.
@@ -60,9 +60,6 @@ const config: ViteUserConfig = {
     alias: {
       ...alias("cli"),
       ...alias("contracts"),
-      ...alias("database"),
-      ...alias("jobs"),
-      ...alias("server"),
     },
   },
 };

@@ -16,13 +16,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PROJECTS = [
   "packages/contracts/tsconfig.src.json",
   "packages/contracts/tsconfig.test.json",
-  "packages/database/tsconfig.src.json",
-  "packages/database/tsconfig.test.json",
   "packages/api-client/tsconfig.src.json",
-  "packages/server/tsconfig.src.json",
-  "packages/server/tsconfig.test.json",
-  "packages/jobs/tsconfig.src.json",
-  "packages/jobs/tsconfig.test.json",
   "packages/infra/tsconfig.src.json",
   "packages/infra/tsconfig.test.json",
   "packages/cli/tsconfig.src.json",

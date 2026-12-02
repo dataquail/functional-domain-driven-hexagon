@@ -38,238 +38,10 @@ const compiled = compileImportRules(lowered.imports);
 if (Result.isFailure(compiled)) throw compiled.failure;
 const rules = compiled.success;
 
-const M = "packages/server/src/modules";
 const NPM = (name) => `node_modules/.pnpm/x/node_modules/${name}/index.js`;
 
 // Edges the policy must REFUSE.
 const REFUSED = [
-  // A command takes randomness and digests from Effect's Crypto service (ADR-0040).
-  ["a command using node:crypto", `${M}/alpha/commands/do.handler.ts`, "node:crypto"],
-  [
-    "a host-runtime seam naming the database kernel",
-    "packages/server/src/globals/infrastructure/runtime/execution-context.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "the span exporter reaching into a module",
-    "packages/server/src/globals/infrastructure/observability/tracer-live.ts",
-    `${M}/alpha/alpha.platform.ts`,
-  ],
-  [
-    "cross-module reach from a domain file",
-    `${M}/alpha/domain/one/one.root.ts`,
-    `${M}/beta/domain/two/two.root.ts`,
-  ],
-  [
-    "a query handler reaching for root-ops",
-    `${M}/alpha/queries/find.handler.ts`,
-    `${M}/alpha/domain/one/one.root-ops.ts`,
-  ],
-  [
-    "a repository Live reaching for entity-ops",
-    `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-    `${M}/alpha/domain/one/one.entity-ops.ts`,
-  ],
-  [
-    "a policy reaching for a repository port",
-    `${M}/alpha/policies/is-x.policy.ts`,
-    `${M}/alpha/domain/one/one.repository.ts`,
-  ],
-  [
-    "an endpoint reaching for an ACL port",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    `${M}/alpha/domain/ports/acl/beta.acl.ts`,
-  ],
-  [
-    "an interface util reaching for a port",
-    `${M}/alpha/interface/http/x.util.ts`,
-    `${M}/alpha/domain/one/one.repository.ts`,
-  ],
-  [
-    "a domain file reaching for the database package",
-    `${M}/alpha/domain/one/one.root.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "a domain file reaching for a non-effect npm package",
-    `${M}/alpha/domain/one/one.root.ts`,
-    "node_modules/.pnpm/lodash@4/node_modules/lodash/index.js",
-  ],
-  [
-    "a domain file reaching into another subdomain",
-    `${M}/alpha/domain/one/one.root.ts`,
-    `${M}/alpha/domain/two/two.root.ts`,
-  ],
-  [
-    "a domain file importing a test file",
-    `${M}/alpha/domain/one/one.root.ts`,
-    `${M}/alpha/domain/one/one.root-ops.test.ts`,
-  ],
-  [
-    "a command reaching for @org/database",
-    `${M}/alpha/commands/do.handler.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "a command reaching for @org/contracts",
-    `${M}/alpha/commands/do.handler.ts`,
-    "packages/contracts/src/Policy.ts",
-  ],
-  [
-    "a command reaching into infrastructure",
-    `${M}/alpha/commands/do.handler.ts`,
-    `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-  ],
-  [
-    "a command reaching into its own queries",
-    `${M}/alpha/commands/do.handler.ts`,
-    `${M}/alpha/queries/find.handler.ts`,
-  ],
-  [
-    "a command reaching for another module's barrel",
-    `${M}/alpha/commands/do.handler.ts`,
-    `${M}/beta/beta.platform.ts`,
-  ],
-  [
-    "a command naming a shared Live",
-    `${M}/alpha/commands/do.handler.ts`,
-    "packages/server/src/globals/infrastructure/email/adapters/mailer-live.ts",
-  ],
-  [
-    "a command reaching for a non-allowed npm package",
-    `${M}/alpha/commands/do.handler.ts`,
-    "node_modules/.pnpm/lodash@4/node_modules/lodash/index.js",
-  ],
-  [
-    "a query loading an aggregate root",
-    `${M}/alpha/queries/find.handler.ts`,
-    `${M}/alpha/domain/one/one.root.ts`,
-  ],
-  [
-    "a query reaching for a repository port",
-    `${M}/alpha/queries/find.handler.ts`,
-    `${M}/alpha/domain/one/one.repository.ts`,
-  ],
-  [
-    "a query reaching for a specification",
-    `${M}/alpha/queries/find.handler.ts`,
-    `${M}/alpha/domain/one/one.specification.ts`,
-  ],
-  [
-    "a query reaching into commands",
-    `${M}/alpha/queries/find.handler.ts`,
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "infrastructure reaching into interface",
-    `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-  ],
-  [
-    "a repository Live reaching for a command",
-    `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "a repository Live reaching for a query",
-    `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-    `${M}/alpha/queries/find.handler.ts`,
-  ],
-  [
-    "a repository Live reaching for the event bus",
-    `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-    "packages/server/src/globals/application/ports/event-bus.ts",
-  ],
-  [
-    "an interface util reaching for a port",
-    `${M}/alpha/interface/http/x.util.ts`,
-    `${M}/alpha/domain/ports/acl/beta.acl.ts`,
-  ],
-  [
-    "an interface util reaching for a command",
-    `${M}/alpha/interface/http/x.util.ts`,
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "an interface util reaching for a module barrel",
-    `${M}/alpha/interface/http/x.util.ts`,
-    `${M}/beta/beta.platform.ts`,
-  ],
-  [
-    "an interface util reaching for infrastructure",
-    `${M}/alpha/interface/http/x.util.ts`,
-    `${M}/alpha/infrastructure/clients/x.client-live.ts`,
-  ],
-  [
-    "an event adapter loading a foreign root",
-    `${M}/alpha/interface/events/beta.event-adapter.ts`,
-    `${M}/beta/domain/two/two.root.ts`,
-  ],
-  [
-    "an event adapter reaching for a repository",
-    `${M}/alpha/interface/events/beta.event-adapter.ts`,
-    `${M}/alpha/domain/one/one.repository.ts`,
-  ],
-  [
-    "a repository Live naming a foreign barrel",
-    `${M}/alpha/infrastructure/repositories/x.repository-live.ts`,
-    `${M}/beta/beta.platform.ts`,
-  ],
-  [
-    "a repository Live reaching foreign internals",
-    `${M}/alpha/infrastructure/repositories/x.repository-live.ts`,
-    `${M}/beta/domain/two/two.root.ts`,
-  ],
-  [
-    "an endpoint naming a foreign barrel",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    `${M}/beta/beta.platform.ts`,
-  ],
-  [
-    "an event-handler naming a foreign barrel",
-    `${M}/alpha/event-handlers/on-thing.handler.ts`,
-    `${M}/beta/beta.platform.ts`,
-  ],
-  [
-    "a policy loading an aggregate root",
-    `${M}/alpha/policies/is-x.policy.ts`,
-    `${M}/alpha/domain/one/one.root.ts`,
-  ],
-  [
-    "a policy reaching for a specification",
-    `${M}/alpha/policies/is-x.policy.ts`,
-    `${M}/alpha/domain/one/one.specification.ts`,
-  ],
-  [
-    "a policy reaching into commands",
-    `${M}/alpha/policies/is-x.policy.ts`,
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "a saga reaching for a repository",
-    `${M}/alpha/sagas/x.saga.ts`,
-    `${M}/alpha/domain/one/one.repository.ts`,
-  ],
-  [
-    "a saga reaching for root-ops",
-    `${M}/alpha/sagas/x.saga.ts`,
-    `${M}/alpha/domain/one/one.root-ops.ts`,
-  ],
-  [
-    "a saga reaching for @org/database",
-    `${M}/alpha/sagas/x.saga.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "contracts reaching the server",
-    "packages/contracts/src/Policy.ts",
-    "packages/server/src/globals/infrastructure/framework/http/api.ts",
-  ],
-  [
-    "contracts reaching the database",
-    "packages/contracts/src/Policy.ts",
-    "packages/database/src/index.ts",
-  ],
   [
     "a View importing a spec file",
     "packages/web/features/orgs/org-picker/org-picker.view.svelte",
@@ -279,36 +51,6 @@ const REFUSED = [
     "a component importing a spec file",
     "packages/components/primitives/button.svelte",
     "packages/components/primitives/button.test.ts",
-  ],
-  [
-    "a globals file importing a spec file",
-    "packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts",
-    "packages/server/src/globals/infrastructure/database/criteria-to-sql.test.ts",
-  ],
-  [
-    "a command importing effect/rpc",
-    "packages/server/src/modules/alpha/commands/do.handler.ts",
-    "node_modules/.pnpm/effect@4/node_modules/effect/dist/rpc/RpcClient.js",
-  ],
-  [
-    "the CLI importing @effect/sql-pg",
-    "packages/cli/src/main.ts",
-    "node_modules/.pnpm/x/node_modules/@effect/sql-pg/dist/index.js",
-  ],
-  [
-    "the server's composition root importing Alchemy",
-    "packages/server/src/platform/worker/main.ts",
-    "node_modules/.pnpm/x/node_modules/alchemy/lib/Cloudflare/index.js",
-  ],
-  [
-    "the server's OIDC client importing Better Auth",
-    "packages/server/src/modules/auth/infrastructure/clients/oidc.client.ts",
-    "node_modules/.pnpm/x/node_modules/better-auth/dist/index.mjs",
-  ],
-  [
-    "the server's CQRS runtime importing cloudflare:workers outside platform/worker/",
-    "packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts",
-    "node_modules/.pnpm/x/node_modules/@cloudflare/workers-types/index.d.ts",
   ],
   [
     "a View importing effect/Effect",
@@ -386,479 +128,37 @@ const REFUSED = [
     "node_modules/.pnpm/x/node_modules/bits-ui/dist/index.js",
   ],
   [
-    "the Svelte app reaching the server",
-    "packages/web/services/api-client.server.ts",
-    "packages/server/src/globals/application/ddd/domain-event.ts",
-  ],
-  [
-    "framework/http/api.ts → a module",
-    "packages/server/src/globals/infrastructure/framework/http/api.ts",
-    `${M}/alpha/interface/http/alpha.endpoint-groups.ts`,
-  ],
-  [
-    "cqrs runtime → a module's internals",
-    "packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts",
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "auth kernel → a module's internals",
-    "packages/server/src/globals/infrastructure/auth/authz.ts",
-    `${M}/alpha/domain/one/one.root.ts`,
-  ],
-  [
-    "a middleware reaching past a barrel",
-    "packages/server/src/globals/infrastructure/framework/middlewares/auth-middleware-live.ts",
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "persistence → a module",
-    "packages/server/src/globals/infrastructure/database/criteria-to-sql.ts",
-    `${M}/alpha/domain/one/one.root.ts`,
-  ],
-  [
-    "a module Layer → the database Live",
-    `${M}/alpha/alpha.module.ts`,
-    "packages/server/src/globals/infrastructure/database/database-live.ts",
-  ],
-  [
-    "a module Layer naming another module's barrel",
-    `${M}/alpha/alpha.module.ts`,
-    `${M}/beta/beta.platform.ts`,
-  ],
-  [
-    "an ACL adapter reaching another module's wiring plane",
-    `${M}/alpha/infrastructure/acl/beta.acl-live.ts`,
-    `${M}/beta/beta.module.ts`,
-  ],
-  [
-    "an ACL adapter bypassing the imports gateway",
-    `${M}/alpha/infrastructure/acl/beta.acl-live.ts`,
-    `${M}/beta/beta.exports.ts`,
-  ],
-  [
-    "an event adapter bypassing the imports gateway",
-    `${M}/alpha/interface/events/beta.event-adapter.ts`,
-    `${M}/beta/beta.exports.ts`,
-  ],
-  [
-    "an imports gateway reaching the wiring plane",
-    `${M}/alpha/alpha.imports.ts`,
-    `${M}/beta/beta.module.ts`,
-  ],
-  [
-    "a policy reaching another module's wiring plane",
-    `${M}/alpha/policies/alpha.policies.ts`,
-    `${M}/beta/beta.module.ts`,
-  ],
-  [
-    "a platform surface naming another module's platform surface",
-    `${M}/alpha/alpha.platform.ts`,
-    `${M}/beta/beta.platform.ts`,
-  ],
-  [
-    "an interface util reaching for a command handler",
-    `${M}/alpha/interface/http/x.util.ts`,
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "a barrel re-exporting infrastructure",
-    `${M}/alpha/alpha.platform.ts`,
-    `${M}/alpha/infrastructure/repositories/x.repository-live.ts`,
-  ],
-  [
-    "a barrel re-exporting interface",
-    `${M}/alpha/alpha.platform.ts`,
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-  ],
-  [
-    "the Worker entrypoint reaching past a barrel",
-    "packages/server/src/platform/worker/main.ts",
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "globals reaching past a barrel",
-    "packages/server/src/globals/infrastructure/auth/authz.ts",
-    `${M}/alpha/domain/one/one.root.ts`,
-  ],
-  [
-    "a use case naming a shared database Live",
-    `${M}/alpha/commands/do.handler.ts`,
-    "packages/server/src/globals/infrastructure/database/transaction-driver-live.ts",
-  ],
-  [
-    "a command naming a notifications Live",
-    `${M}/alpha/commands/do.handler.ts`,
-    "packages/server/src/globals/infrastructure/email/adapters/mailer-live.ts",
-  ],
-  [
-    "module root file → @org/database",
-    `${M}/alpha/alpha.module.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "module root file → @org/contracts",
-    `${M}/alpha/alpha.module.ts`,
-    "packages/contracts/src/Policy.ts",
-  ],
-  ["platform surface → effect", `${M}/alpha/alpha.platform.ts`, NPM("effect")],
-  [
-    "event-handler → @org/database",
-    `${M}/alpha/event-handlers/on.handler.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "event-handler → its own infrastructure",
-    `${M}/alpha/event-handlers/on.handler.ts`,
-    `${M}/alpha/infrastructure/repositories/x.repository-live.ts`,
-  ],
-  [
-    "event-handler → its own queries",
-    `${M}/alpha/event-handlers/on.handler.ts`,
-    `${M}/alpha/queries/find.handler.ts`,
-  ],
-  [
-    "repository Live → @org/contracts",
-    `${M}/alpha/infrastructure/repositories/x.repository-live.ts`,
-    "packages/contracts/src/Policy.ts",
-  ],
-  [
-    "repository Live → a third-party SDK",
-    `${M}/alpha/infrastructure/repositories/x.repository-live.ts`,
-    NPM("stripe"),
-  ],
-  [
-    "client adapter → @org/database",
-    `${M}/alpha/infrastructure/clients/x.client-live.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "client adapter → an undeclared SDK",
-    `${M}/alpha/infrastructure/clients/x.client-live.ts`,
-    NPM("axios"),
-  ],
-  [
-    "ACL adapter → a repository port",
-    `${M}/alpha/infrastructure/acl/beta.acl-live.ts`,
-    `${M}/alpha/domain/one/one.repository.ts`,
-  ],
-  [
-    "ACL adapter → @org/database",
-    `${M}/alpha/infrastructure/acl/beta.acl-live.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "endpoint → its own repositories",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    `${M}/alpha/infrastructure/repositories/x.repository-live.ts`,
-  ],
-  [
-    "endpoint → @org/database",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "endpoint → an undeclared npm package",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    NPM("lodash"),
-  ],
-  [
-    "util → @org/contracts",
-    `${M}/alpha/interface/http/x.util.ts`,
-    "packages/contracts/src/Policy.ts",
-  ],
-  ["test → an undeclared npm package", `${M}/alpha/domain/one/one.root-ops.test.ts`, NPM("lodash")],
-  [
-    "ddd/ids → the contracts package",
-    "packages/server/src/globals/application/ddd/ids/user-id.ts",
-    "packages/contracts/src/Policy.ts",
-  ],
-  [
-    "ddd/ids → a module",
-    "packages/server/src/globals/application/ddd/ids/user-id.ts",
-    `${M}/alpha/alpha.platform.ts`,
-  ],
-  [
-    "ddd/contracts → the event bus",
-    "packages/server/src/globals/application/ddd/domain-event.ts",
-    "packages/server/src/globals/application/ports/event-bus.ts",
-  ],
-  [
-    "ddd/contracts → @org/database",
-    "packages/server/src/globals/application/ddd/domain-event.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "ddd/event-bus → the contracts tier",
-    "packages/server/src/globals/application/ports/event-bus.ts",
-    "packages/server/src/globals/application/ddd/specification.ts",
-  ],
-  [
-    "auth kernel → @org/database",
-    "packages/server/src/globals/infrastructure/auth/authz.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "a mail transport → @org/database",
-    "packages/server/src/globals/infrastructure/email/adapters/ses-mailer-live.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "the daily mail cap → a mail transport",
-    "packages/server/src/globals/infrastructure/email/quota/daily-capped-mailer-live.ts",
-    "packages/server/src/globals/infrastructure/email/adapters/cloudflare-email-mailer-live.ts",
-  ],
-  [
-    "a mail transport → an undeclared SDK",
-    "packages/server/src/globals/infrastructure/email/adapters/ses-mailer-live.ts",
-    NPM("mailgun"),
-  ],
-  [
-    "criteria-to-sql → @org/database",
-    "packages/server/src/globals/infrastructure/database/criteria-to-sql.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "the endpoint helper → a module",
-    "packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts",
-    `${M}/alpha/alpha.platform.ts`,
-  ],
-  [
-    "an endpoint → the persistence helpers",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    "packages/server/src/globals/infrastructure/database/criteria-to-sql.ts",
-  ],
-  [
-    "config → @org/contracts",
-    "packages/server/src/globals/infrastructure/config/env-vars.ts",
-    "packages/contracts/src/Policy.ts",
-  ],
-  [
-    "config → @org/database",
-    "packages/server/src/globals/infrastructure/config/env-vars.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "config → the rest of globals",
-    "packages/server/src/globals/infrastructure/config/env-vars.ts",
-    "packages/server/src/globals/application/ddd/ids/user-id.ts",
-  ],
-  [
-    "config → a module barrel",
-    "packages/server/src/globals/infrastructure/config/env-vars.ts",
-    `${M}/alpha/alpha.platform.ts`,
-  ],
-  [
-    "framework/http/api.ts → @org/database",
-    "packages/server/src/globals/infrastructure/framework/http/api.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "cqrs runtime → @org/database",
-    "packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "anything importing the Worker entrypoint",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    "packages/server/src/platform/worker/main.ts",
-  ],
-  [
-    "a test importing the Worker entrypoint",
-    "packages/server/src/test-utils/test-server.ts",
-    "packages/server/src/platform/worker/main.ts",
-  ],
-  [
-    "a test importing the Worker entrypoint",
-    "packages/server/src/test-utils/test-server.ts",
-    "packages/server/src/platform/worker/main.ts",
-  ],
-  [
-    "anything importing the Worker entrypoint",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    "packages/server/src/platform/worker/main.ts",
-  ],
-  [
-    "api-client reaching the server",
-    "packages/api-client/src/client.ts",
-    "packages/server/src/globals/infrastructure/framework/http/api.ts",
-  ],
-  [
-    "api-client reaching the database",
-    "packages/api-client/src/client.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "the CLI reaching the server",
+    "the CLI importing @effect/sql-pg",
     "packages/cli/src/main.ts",
-    "packages/server/src/globals/infrastructure/framework/http/api.ts",
+    "node_modules/.pnpm/x/node_modules/@effect/sql-pg/dist/index.js",
   ],
   [
-    "the CLI reaching the database",
-    "packages/cli/src/commands/todos.ts",
-    "packages/database/src/index.ts",
+    "the CLI importing effect/rpc",
+    "packages/cli/src/main.ts",
+    "node_modules/.pnpm/effect@4/node_modules/effect/dist/rpc/RpcClient.js",
+  ],
+  [
+    "the web app's Model importing Alchemy",
+    "packages/web/services/atom/api-atoms.shared.ts",
+    "node_modules/.pnpm/x/node_modules/alchemy/lib/Cloudflare/index.js",
+  ],
+  [
+    "the CLI importing Better Auth",
+    "packages/cli/src/main.ts",
+    "node_modules/.pnpm/x/node_modules/better-auth/dist/index.mjs",
+  ],
+  [
+    "identity's auth config importing cloudflare:workers outside platform/worker/",
+    "packages/identity/src/auth/identity-auth.ts",
+    "node_modules/.pnpm/x/node_modules/@cloudflare/workers-types/index.d.ts",
   ],
   ["mcp reaching into the CLI", "packages/mcp/src/main.ts", "packages/cli/src/commands/todos.ts"],
-  [
-    "mcp reaching the server",
-    "packages/mcp/src/main.ts",
-    "packages/server/src/globals/infrastructure/framework/http/api.ts",
-  ],
-  [
-    "jobs reaching the server",
-    "packages/jobs/src/jobs/cleanup.ts",
-    "packages/server/src/globals/infrastructure/framework/http/api.ts",
-  ],
-  [
-    "jobs reaching a module",
-    "packages/jobs/src/jobs/cleanup.ts",
-    "packages/server/src/modules/todos/index.ts",
-  ],
-  [
-    "jobs reaching the contracts",
-    "packages/jobs/src/jobs/cleanup.ts",
-    "packages/contracts/src/Policy.ts",
-  ],
-  [
-    "the database kernel reaching the contracts",
-    "packages/database/src/Database.ts",
-    "packages/contracts/src/Policy.ts",
-  ],
   ["contracts reaching an undeclared package", "packages/contracts/src/Policy.ts", NPM("zod")],
 ];
 
 // Edges the policy must ALLOW. These matter as much: a rule that refuses
 // everything is as broken as one that refuses nothing.
 const ALLOWED = [
-  [
-    "the daily mail cap → @org/database",
-    "packages/server/src/globals/infrastructure/email/quota/daily-capped-mailer-live.ts",
-    "packages/database/src/index.ts",
-  ],
-  [
-    "a domain-service composing two subdomains (LEGAL)",
-    `${M}/alpha/domain/domain-services/x.domain-service.ts`,
-    `${M}/alpha/domain/one/one.root.ts`,
-  ],
-  [
-    "a command handler using root-ops (LEGAL)",
-    `${M}/alpha/commands/do.handler.ts`,
-    `${M}/alpha/domain/one/one.root-ops.ts`,
-  ],
-  [
-    "a domain file importing effect (LEGAL)",
-    `${M}/alpha/domain/one/one.root.ts`,
-    "node_modules/.pnpm/effect@4/node_modules/effect/dist/Schema.js",
-  ],
-  [
-    "a domain file importing node:crypto (LEGAL)",
-    `${M}/alpha/domain/one/one.root.ts`,
-    "node:crypto",
-  ],
-  [
-    "a test file importing its harness (LEGAL)",
-    `${M}/alpha/domain/one/one.root-ops.test.ts`,
-    "node_modules/.pnpm/@effect+vitest@4/node_modules/@effect/vitest/dist/index.js",
-  ],
-  [
-    "a command using its own domain (LEGAL)",
-    `${M}/alpha/commands/do.handler.ts`,
-    `${M}/alpha/domain/one/one.root-ops.ts`,
-  ],
-  [
-    "a command using the CQRS library (LEGAL)",
-    `${M}/alpha/commands/do.handler.ts`,
-    "node_modules/.pnpm/x/node_modules/@effect-server-utils/cqrs/dist/esm/index.js",
-  ],
-  [
-    "a command using a notifications port (LEGAL)",
-    `${M}/alpha/commands/do.handler.ts`,
-    "packages/server/src/globals/infrastructure/email/ports/mailer.ts",
-  ],
-  [
-    "a query using a branded id (LEGAL)",
-    `${M}/alpha/queries/find.handler.ts`,
-    `${M}/alpha/domain/one/one.id.ts`,
-  ],
-  [
-    "a query using its own ACL port (LEGAL)",
-    `${M}/alpha/queries/find.handler.ts`,
-    `${M}/alpha/domain/ports/acl/beta.acl.ts`,
-  ],
-  [
-    "a query using @org/database (LEGAL)",
-    `${M}/alpha/queries/find.handler.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "a repository Live using its own domain (LEGAL)",
-    `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-    `${M}/alpha/domain/one/one.root.ts`,
-  ],
-  [
-    "a repository Live using @org/database (LEGAL)",
-    `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-    "packages/database/src/index.ts",
-  ],
-  [
-    "a client adapter using a third-party SDK (LEGAL)",
-    `${M}/alpha/infrastructure/clients/stripe.client-live.ts`,
-    "node_modules/.pnpm/stripe@22/node_modules/stripe/esm/stripe.esm.node.js",
-  ],
-  [
-    "an endpoint using its own commands (LEGAL)",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    `${M}/alpha/commands/do.handler.ts`,
-  ],
-  [
-    "an endpoint using @org/contracts (LEGAL)",
-    `${M}/alpha/interface/http/get.endpoint.ts`,
-    "packages/contracts/src/api/Users.ts",
-  ],
-  [
-    "an event adapter using its own command message (LEGAL)",
-    `${M}/alpha/interface/events/beta.event-adapter.ts`,
-    `${M}/alpha/commands/do.command.ts`,
-  ],
-  [
-    "an event adapter using its own domain events (LEGAL)",
-    `${M}/alpha/interface/events/beta.event-adapter.ts`,
-    `${M}/alpha/domain/one/one.events.ts`,
-  ],
-  [
-    "a policy dispatching its own query (LEGAL)",
-    `${M}/alpha/policies/is-x.policy.ts`,
-    `${M}/alpha/queries/find.policy-query.ts`,
-  ],
-  [
-    "a policy using its own ACL port (LEGAL)",
-    `${M}/alpha/policies/is-x.policy.ts`,
-    `${M}/alpha/domain/ports/acl/beta.acl.ts`,
-  ],
-  [
-    "a policy using the authz DSL (LEGAL)",
-    `${M}/alpha/policies/is-x.policy.ts`,
-    "node_modules/.pnpm/x/node_modules/@effect-server-utils/authz/dist/esm/index.js",
-  ],
-  [
-    "a policy using @org/contracts (LEGAL)",
-    `${M}/alpha/policies/is-x.policy.ts`,
-    "packages/contracts/src/Policy.ts",
-  ],
-  [
-    "a saga using its own domain events (LEGAL)",
-    `${M}/alpha/sagas/x.saga.ts`,
-    `${M}/alpha/domain/one/one.events.ts`,
-  ],
-  [
-    "a saga using its own command message (LEGAL)",
-    `${M}/alpha/sagas/x.saga.ts`,
-    `${M}/alpha/commands/do.command.ts`,
-  ],
-  [
-    "@org/database using the driver (LEGAL)",
-    "packages/database/src/Database.ts",
-    "node_modules/.pnpm/x/node_modules/@effect/sql-pg/dist/index.js",
-  ],
   [
     "@org/infra declaring the stack with Alchemy (LEGAL)",
     "packages/infra/alchemy.run.ts",
@@ -868,11 +168,6 @@ const ALLOWED = [
     "@org/identity configuring Better Auth (LEGAL)",
     "packages/identity/src/auth/identity-auth.ts",
     "node_modules/.pnpm/x/node_modules/better-auth/dist/index.mjs",
-  ],
-  [
-    "the server's Worker entrypoint importing cloudflare:workers (LEGAL)",
-    "packages/server/src/platform/worker/main.ts",
-    "node_modules/.pnpm/x/node_modules/@cloudflare/workers-types/index.d.ts",
   ],
   [
     "api-client using the contracts (LEGAL)",
@@ -885,9 +180,9 @@ const ALLOWED = [
     "packages/api-client/src/index.ts",
   ],
   [
-    "jobs using the database kernel (LEGAL)",
-    "packages/jobs/src/jobs/cleanup.ts",
-    "packages/database/src/index.ts",
+    "the identity Worker entrypoint naming the Workers binding types (LEGAL)",
+    "packages/identity/src/platform/worker/identity-worker.ts",
+    "node_modules/.pnpm/x/node_modules/@cloudflare/workers-types/index.d.ts",
   ],
   [
     "a Svelte primitive using bits-ui (LEGAL)",
@@ -929,61 +224,6 @@ const ALLOWED = [
     "packages/web/src/routes/(authed)/users/+page.svelte",
     "packages/web/services/bridge/hydration-boundary.svelte",
   ],
-  [
-    "a barrel re-exporting its domain (LEGAL)",
-    `${M}/alpha/alpha.platform.ts`,
-    `${M}/alpha/domain/one/one.id.ts`,
-  ],
-  [
-    "a module Layer naming its own adapters (LEGAL)",
-    `${M}/alpha/alpha.module.ts`,
-    `${M}/alpha/infrastructure/repositories/x.repository-live.ts`,
-  ],
-  [
-    "an imports gateway naming a foreign peer surface (LEGAL)",
-    `${M}/alpha/alpha.imports.ts`,
-    `${M}/beta/beta.exports.ts`,
-  ],
-  [
-    "the auth middleware naming the ExecutionContext seam (LEGAL)",
-    "packages/server/src/globals/infrastructure/framework/middlewares/auth-middleware-live.ts",
-    "packages/server/src/globals/infrastructure/runtime/execution-context.ts",
-  ],
-  [
-    "the span exporter reading the typed environment (LEGAL)",
-    "packages/server/src/globals/infrastructure/observability/tracer-live.ts",
-    "packages/server/src/globals/infrastructure/config/env-vars.ts",
-  ],
-  [
-    "a module Layer providing another module's Layer (LEGAL)",
-    `${M}/alpha/alpha.module.ts`,
-    `${M}/beta/beta.module.ts`,
-  ],
-  [
-    "an ACL adapter naming its own module's imports gateway (LEGAL)",
-    `${M}/alpha/infrastructure/acl/beta.acl-live.ts`,
-    `${M}/alpha/alpha.imports.ts`,
-  ],
-  [
-    "a handler map naming a port (LEGAL)",
-    `${M}/alpha/alpha.command-handlers.ts`,
-    `${M}/alpha/domain/ports/clients/x.client.ts`,
-  ],
-  [
-    "the server's Worker entrypoint naming the Workers binding types (LEGAL)",
-    "packages/server/src/platform/worker/main.ts",
-    "node_modules/.pnpm/x/node_modules/@cloudflare/workers-types/index.d.ts",
-  ],
-  [
-    "the Worker entrypoint using a barrel (LEGAL)",
-    "packages/server/src/platform/worker/main.ts",
-    `${M}/alpha/alpha.platform.ts`,
-  ],
-  [
-    "a handler map naming a notifications Live (LEGAL)",
-    `${M}/alpha/alpha.command-handlers.ts`,
-    "packages/server/src/globals/infrastructure/email/adapters/mailer-live.ts",
-  ],
 ];
 
 // The graph rules, over small synthetic graphs. A per-edge row asks whether one
@@ -994,106 +234,34 @@ const ALLOWED = [
 // with no edge of their own.
 const GRAPH = [
   [
-    "a domain file reaching a repository Live through a sibling",
-    "domain-reaches-no-adapter",
+    "the contracts package reaching the web app",
+    "contracts-reach-nothing",
+    [["packages/contracts/src/Policy.ts", "packages/web/services/atom/api-atoms.shared.ts"]],
+  ],
+  [
+    "two CLI files importing each other",
+    "no-cycles",
     [
-      [`${M}/alpha/domain/one/one.root.ts`, `${M}/alpha/domain/one/one.specification.ts`],
-      [
-        `${M}/alpha/domain/one/one.specification.ts`,
-        `${M}/alpha/infrastructure/repositories/one.repository-live.ts`,
-      ],
+      ["packages/cli/src/commands/auth.ts", "packages/cli/src/internal.ts"],
+      ["packages/cli/src/internal.ts", "packages/cli/src/commands/auth.ts"],
     ],
   ],
   [
-    "a domain test reaching a repository fake (LEGAL)",
+    "a CLI file nothing imports",
+    "no-orphans",
+    [["packages/cli/src/main.ts", "packages/cli/src/internal.ts"]],
+    ["packages/cli/src/commands/zzorphan.ts"],
+  ],
+  [
+    "the CLI's bin, which nothing imports (LEGAL)",
     null,
-    [
-      [
-        `${M}/alpha/domain/one/one.root-ops.test.ts`,
-        `${M}/alpha/infrastructure/repositories/one.repository-fake.ts`,
-      ],
-    ],
-  ],
-  [
-    "a command reaching an endpoint through its message",
-    "use-cases-reach-no-adapter",
-    [
-      [`${M}/alpha/commands/do.handler.ts`, `${M}/alpha/commands/do.command.ts`],
-      [`${M}/alpha/commands/do.command.ts`, `${M}/alpha/interface/http/get.endpoint.ts`],
-    ],
-  ],
-  [
-    "a command reaching a port that reaches nothing (LEGAL)",
-    null,
-    [[`${M}/alpha/commands/do.handler.ts`, `${M}/alpha/domain/one/one.repository.ts`]],
-  ],
-  [
-    "globals reaching a module Layer past its barrel",
-    "globals-reach-modules-only-through-barrels",
-    [
-      [
-        "packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts",
-        `${M}/alpha/alpha.module.ts`,
-      ],
-    ],
-  ],
-  [
-    "globals reaching a module Layer through its barrel (LEGAL)",
-    null,
-    [
-      [
-        "packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts",
-        `${M}/alpha/alpha.platform.ts`,
-      ],
-      [`${M}/alpha/alpha.platform.ts`, `${M}/alpha/alpha.module.ts`],
-    ],
-  ],
-  [
-    "web reaching the server through the contracts package",
-    "web-never-reaches-the-server",
-    [
-      ["packages/web/services/atom/api-atoms.shared.ts", "packages/contracts/src/Policy.ts"],
-      [
-        "packages/contracts/src/Policy.ts",
-        "packages/server/src/globals/infrastructure/config/env-vars.ts",
-      ],
-    ],
+    [["packages/cli/src/main.ts", "packages/cli/src/internal.ts"]],
+    ["packages/cli/src/main.ts"],
   ],
   [
     "web reaching the contracts package (LEGAL)",
     null,
     [["packages/web/services/atom/api-atoms.shared.ts", "packages/contracts/src/Policy.ts"]],
-  ],
-  [
-    "the contracts package reaching the database kernel",
-    "contracts-reach-nothing",
-    [["packages/contracts/src/Policy.ts", "packages/database/src/index.ts"]],
-  ],
-  [
-    "two globals files importing each other",
-    "no-cycles",
-    [
-      [
-        "packages/server/src/globals/infrastructure/framework/http/api.ts",
-        "packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts",
-      ],
-      [
-        "packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts",
-        "packages/server/src/globals/infrastructure/framework/http/api.ts",
-      ],
-    ],
-  ],
-  [
-    "a domain file nothing imports",
-    "no-orphans",
-    [[`${M}/alpha/commands/do.handler.ts`, `${M}/alpha/domain/one/one.repository.ts`]],
-    [`${M}/alpha/domain/one/one.errors.ts`],
-  ],
-  [
-    "a repository fake nothing imports (LEGAL)",
-    null,
-    [[`${M}/alpha/commands/do.handler.ts`, `${M}/alpha/domain/one/one.repository.ts`]],
-    [`${M}/alpha/infrastructure/repositories/one.repository-fake.ts`],
   ],
 ];
 

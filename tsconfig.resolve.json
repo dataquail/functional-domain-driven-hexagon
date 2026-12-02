@@ -12,14 +12,9 @@
     // Node resolution cannot serve as a fallback either: the workspace links
     // `@org/*` to `packages/*/dist`, which only exists after a publish build.
     "paths": {
-      "@/*": ["./packages/server/src/*"],
       "@org/contracts/*": ["./packages/contracts/src/*"],
-      "@org/database": ["./packages/database/src/index.ts"],
-      "@org/database/*": ["./packages/database/src/*"],
       "@org/api-client": ["./packages/api-client/src/index.ts"],
       "@org/api-client/*": ["./packages/api-client/src/*"],
-      "@org/jobs/*": ["./packages/jobs/src/*"],
-      "@org/server/*": ["./packages/server/src/*"],
       "@org/test-drivers": ["./packages/test-drivers/src/index.ts"],
       "@org/test-drivers/*": ["./packages/test-drivers/src/*"],
       // workerd's runtime module has no file on disk; its declaration is the only

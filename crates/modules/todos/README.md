@@ -1,6 +1,6 @@
 # The todos module
 
-The port of `packages/server/src/modules/todos/`: an organization's todos. It reaches
+An organization's todos. It reaches
 `organization` (is the caller a member?) and `role` (is the caller a super-admin?), each through an
 ACL adapter over that module's published query subset. No peer reaches todos, so it has no
 `-exports` crate.

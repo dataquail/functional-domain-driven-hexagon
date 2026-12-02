@@ -7,11 +7,37 @@ use database::migrator::{reset_and_migrate, run_migrations};
 
 const USAGE: &str = "usage: migrate <migrate|reset> [--test]";
 
+enum Action {
+    Migrate,
+    Reset,
+}
+
+struct Invocation {
+    action: Action,
+    test: bool,
+}
+
+// Strict on purpose: `--test=false` or a misspelt flag must not fall through to DATABASE_URL.
+fn parse(args: impl Iterator<Item = String>) -> Option<Invocation> {
+    let mut action = None;
+    let mut test = false;
+    for arg in args {
+        match arg.as_str() {
+            "--test" if !test => test = true,
+            "migrate" if action.is_none() => action = Some(Action::Migrate),
+            "reset" if action.is_none() => action = Some(Action::Reset),
+            _ => return None,
+        }
+    }
+    action.map(|action| Invocation { action, test })
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let test = args.iter().any(|arg| arg == "--test");
-    let command = args.iter().find(|arg| !arg.starts_with("--"));
+    let Some(Invocation { action, test }) = parse(std::env::args().skip(1)) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
 
     let variable = if test {
         "DATABASE_URL_TEST"
@@ -32,13 +58,9 @@ async fn main() -> ExitCode {
         }
     };
 
-    let applied = match command.map(String::as_str) {
-        Some("migrate") => run_migrations(&database).await,
-        Some("reset") => reset_and_migrate(&database).await,
-        _ => {
-            eprintln!("{USAGE}");
-            return ExitCode::FAILURE;
-        }
+    let applied = match action {
+        Action::Migrate => run_migrations(&database).await,
+        Action::Reset => reset_and_migrate(&database).await,
     };
 
     match applied {

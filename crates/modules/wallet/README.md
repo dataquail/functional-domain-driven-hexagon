@@ -1,6 +1,6 @@
 # The wallet module
 
-The port of `packages/server/src/modules/wallet/`: one wallet per organization, created when the
+One wallet per organization, created when the
 organization is. It has no HTTP surface, no queries and no peer surface.
 
 | Crate                   | What it holds                                                                         |

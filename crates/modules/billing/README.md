@@ -1,19 +1,19 @@
 # The billing module
 
-The port of `packages/server/src/modules/billing/`: one Stripe subscription per organization,
+One Stripe subscription per organization,
 kept in step with Stripe through its webhooks. It reaches `role` (whether a caller is a
 super-admin) and `organization` (whether a caller is a member or an admin), each through an ACL
 adapter over that module's published query subset. It publishes nothing, so it has no exports
 crate.
 
-| Crate                    | What it holds                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `billing-domain`         | the `subscription` aggregate, the `webhook_event` claim and the Stripe event value objects, the ports                |
-| `billing-application`    | 4 commands (start, cancel, sync, ingest a webhook), 1 query and the `billing` policies                               |
-| `billing-infrastructure` | two repositories, the `PlatformRoles` and `OrganizationAccess` ACL adapters, the `BillingGateway` live and fake      |
-| `billing-interface`      | the `billing` and `billingWebhooks` endpoints, and the Stripe webhook event adapter                                  |
-| `billing-module`         | `BillingModule::new(runtime, &RoleModule, &OrganizationModule, BillingEnvironment)`                                  |
-| `billing-imports`        | `organization_access_queries`, `role_access_queries`                                                                 |
+| Crate                    | What it holds                                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `billing-domain`         | the `subscription` aggregate, the `webhook_event` claim and the Stripe event value objects, the ports           |
+| `billing-application`    | 4 commands (start, cancel, sync, ingest a webhook), 1 query and the `billing` policies                          |
+| `billing-infrastructure` | two repositories, the `PlatformRoles` and `OrganizationAccess` ACL adapters, the `BillingGateway` live and fake |
+| `billing-interface`      | the `billing` and `billingWebhooks` endpoints, and the Stripe webhook event adapter                             |
+| `billing-module`         | `BillingModule::new(runtime, &RoleModule, &OrganizationModule, BillingEnvironment)`                             |
+| `billing-imports`        | `organization_access_queries`, `role_access_queries`                                                            |
 
 ## The gateway is the composition root's
 
