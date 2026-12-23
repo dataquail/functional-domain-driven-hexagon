@@ -30,13 +30,13 @@
 # make a subtree quieter than its ancestors.
 #
 # Every rule this compiles to carries a probe it must report, generated from
-# the node's own path. The plugin refuses to load if any rule fails its own —
+# the node's own path. goodbones refuses to load if any rule fails its own —
 # a rule that has drifted into matching nothing is the failure this whole
 # apparatus exists to prevent. See `.claude/rules/architecture-rules.md`.
 
 # Where a repository adopting this policy records the violations it is
-# carrying. This one has none, so the file is absent — and `architecture
-# baseline` would write an empty list rather than a place to hide.
+# carrying. This one has none, so the file is absent — and `pnpm
+# architecture:baseline` would write an empty list rather than a place to hide.
 baseline: .architecture-baseline.json
 
 resolve:
@@ -59,12 +59,12 @@ resolve:
 
 # Ratchets on the policy itself. The ceilings are how many tiers may say
 # "not tightened yet"; the floors are how much of the tree each family must
-# reach, as `architecture coverage packages` reported it on the day the
+# reach, as `pnpm architecture:coverage` reported it on the day the
 # floor was written, rounded down. Raise a floor when coverage rises; never
 # lower one to make a red run green — the fix is a rule that reaches the
 # files, or a file moved under one. Structure counts enumerated folders
 # only: an open folder is claimed, not policed by name.
-# The conformance ceilings are what `architecture conformance packages`
+# The conformance ceilings are what `pnpm architecture:conformance`
 # reports for residue, vacant nodes, slack and concentration; lower one when
 # the number falls, never raise one — the fix is deleting the allowance or
 # reaching the file.
@@ -211,10 +211,7 @@ exports:
 
 # Rules about the shape of the whole import graph — cycles, files nothing
 # imports, and what a tier can reach transitively. A per-edge allowlist cannot
-# say these: they need every file resolved at once, so `architecture check`
-# evaluates them and the plugin, which sees one file at a time, only compiles
-# and probes them. A vacuous graph rule still fails `pnpm lint`; a violated
-# one fails `pnpm lint:architecture`.
+# say these: they need every file resolved at once.
 graph:
   cycles:
     - name: no-cycles

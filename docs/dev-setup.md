@@ -158,6 +158,10 @@ To wipe everything, `docker compose down -v` and run `pnpm bootstrap` again.
 
 ## Troubleshooting
 
+### A commit fails with `goodbones: command not found`
+
+The pre-commit hook runs `goodbones check`, whose pinned binary `pnpm install` downloads from GitHub. Run `pnpm install` again without `SKIP_GOODBONES`. On Windows, work inside WSL.
+
 ### "The identity Worker is not reachable"
 
 `pnpm seed:identity` needs the Workers stack running (`pnpm dev`). The acceptance suite boots its own, so it needs :3000–:3002 free — the dev ports are fixed.

@@ -6,8 +6,8 @@
 # src/ is SvelteKit's: the routes, the hooks and the document template.
 #
 # One node of the architecture policy: the root architecture.yaml includes this
-# file at "~/web/". A `.svelte` file is read through its script blocks,
-# by oxlint and by the CLI alike; its markup is ESLint's (ADR-0036, ADR-0037).
+# file at "~/web/". A `.svelte` file is read through its script blocks;
+# its markup is ESLint's (ADR-0036, ADR-0037).
 
 defs:
   # A ViewModel or Model test runs its tier under a bare registry and MSW; it

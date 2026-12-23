@@ -5,7 +5,7 @@
 
 The frontend is a SvelteKit 3 app (`@org/web`) running as a Cloudflare Worker the Alchemy stack declares, on a Svelte 5 component library (`@org/components`). It renders and proxies `/api/*` to the server Worker over a service binding; the Effect server stays the BFF — the renderer does NOT terminate auth. See ADR-0037.
 
-**There is no TanStack.** State is Effect Atom (`effect/reactivity`, bundled in `effect`), read in Svelte through the app's own bridge (`services/bridge/`). Queries, mutations, invalidation and form state all live in that graph. A `@tanstack/*` import fails `pnpm lint`: no tier's allowlist in `packages/web/architecture.yaml` names the package.
+**There is no TanStack.** State is Effect Atom (`effect/reactivity`, bundled in `effect`), read in Svelte through the app's own bridge (`services/bridge/`). Queries, mutations, invalidation and form state all live in that graph. A `@tanstack/*` import fails `pnpm lint:architecture`: no tier's allowlist in `packages/web/architecture.yaml` names the package.
 
 ## MVVM: Model → ViewModel → View
 
@@ -19,7 +19,7 @@ The arrow points one way and is enforced. Nothing else in this file matters as m
 | framework     | `src/` (routes, hooks)        | anything                                                       | integration + acceptance tiers                       |
 
 - A **View imports its ViewModel, `atom-bridge.svelte.ts`, `atom-result.svelte`, the component library and the contracts — nothing else.** Everything it renders or dispatches arrives as an atom its ViewModel exposes.
-- A **View holds no state or behaviour.** An `architecture/members` rule on `*.view.svelte` refuses every rune and lifecycle call except `$props` and the bridge's functions. A prop you would have copied into state becomes an `Atom.family` key, read with a getter — `atomValue(() => fieldsAtom(initialCode))` — so a new prop re-subscribes.
+- A **View holds no state or behaviour.** A `members` rule on `*.view.svelte` refuses every rune and lifecycle call except `$props` and the bridge's functions. A prop you would have copied into state becomes an `Atom.family` key, read with a getter — `atomValue(() => fieldsAtom(initialCode))` — so a new prop re-subscribes.
 - A **ViewModel may not import Svelte**, the bridge, or any View, and never runs an Effect by hand.
 - The **Model may not import `features/`.**
 
@@ -86,7 +86,7 @@ Two trees: `primitives/` (atoms) and `patterns/` (molecules + organisms). Direct
 **The prop API is the contract.** In `features/**`, `patterns/**` and `src/routes/**`:
 
 - **No raw intrinsics.** `svelte/no-restricted-html-elements` (`pnpm lint:svelte`) bans the set a screen would reach for — `div`, `span`, `p`, `h1`–`h4`, `ul`/`ol`/`li`, `nav`, `a`, `button`, `input`, `label`, `select`, `form`, `section`, `header`, `footer`, `main`, `table`, `img`. Use `Stack`, `Grid`, `Container`, `Surface`, `Text`, `Heading`, `List`, `Nav`, `Link`, `Button`, `Input`, `Label`, `Select`, `Form`, …
-- **No `class`, no `style`.** No primitive's `*Props` (declared in `<script module>`) accepts one: `svelte-check` (in `pnpm check`) makes passing one a type error, an `architecture/members` rule refuses a `*Props` that reopens it, and ESLint refuses one in markup.
+- **No `class`, no `style`.** No primitive's `*Props` (declared in `<script module>`) accepts one: `svelte-check` (in `pnpm check`) makes passing one a type error, a `members` rule of the manifest refuses a `*Props` that reopens it, and ESLint refuses one in markup.
 - **When a primitive can't express what you need, widen the primitive and prove the variant in its story.** Explicit props, closed unions mapped through literal class tables.
 - **Strictly controlled inputs.** Value and change handler are required. `Checkbox`, `Select` and `Dialog` bind through a function binding (`bind:checked={() => checked, onCheckedChange}`); `Input` reports a string (`onValueChange`) and undoes an edit its owner does not take.
 

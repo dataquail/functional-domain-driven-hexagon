@@ -22,10 +22,6 @@
       "name": "effect-oxc",
       "specifier": "./tools/oxlint/effect-oxc/index.ts"
     },
-    {
-      "name": "architecture",
-      "specifier": "@goodbones/oxlint/plugin"
-    },
     "eslint-plugin-codegen",
     "eslint-plugin-simple-import-sort",
     "eslint-plugin-sort-destructure-keys",
@@ -96,12 +92,6 @@
     "effect-oxc/no-js-extension-imports": "error",
     "effect-oxc/no-opaque-instance-fields": "error",
     "effect-oxc/no-unused-internal": "error",
-    "architecture/imports": "error",
-    "architecture/exports": "error",
-    "architecture/members": "error",
-    "architecture/structure": "error",
-    "architecture/surface": "error",
-    "architecture/campaigns": "error",
     "import/no-cycle": "error",
     "constructor-super": "error",
     "for-direction": "error",
