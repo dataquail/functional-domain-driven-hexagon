@@ -16,14 +16,18 @@ Install the released binary and make `goodbones check packages` the only gate fo
 
 - **Install.** goodbones' own `install.sh` is committed unchanged as `scripts/install-goodbones.sh`. `prepare` runs it with an exact version into `node_modules/.bin`, so the `package.json` scripts find the command by name. The script checks the archive's SHA-256 and does nothing when that version is already there.
 - **Only jobs that need it download it.** `prepare` skips the install when `SKIP_GOODBONES` is set. The CI `setup` action sets it unless a job passes `goodbones: "true"`, which only Lint does. A failed download therefore cannot stop a deploy, a preview or the kill switch.
-- **Pre-commit.** `pnpm lint:architecture` runs on its own line after `lint-staged`. It judges the whole tree whatever is staged. As a `lint-staged` task it would miss a commit that only deletes files.
+- **Pre-commit.** `pnpm lint:architecture` runs on its own line after `lint-staged`. It judges all of `packages/`, whatever is staged. As a `lint-staged` task it would miss a commit that only deletes files.
 - **Expectations are data.** `architecture.test.yaml` replaces `scripts/architecture-edges.mjs`, and `lint:edges` runs `goodbones test`. Each refusal names the rule that refuses it.
 - **Probes stay in `scripts/lint-rule-probes.mjs`.** `goodbones test` judges imports and graphs only. It cannot state a members, surface or structure rule, an unresolved import, or a real `.svelte` file, so those violations are still planted, and one `goodbones check` run judges them.
 - **Script names stay.** `lint:architecture`, `lint:edges` and `architecture:*` name what this repository asks, not the tool that answers.
 
 ### Consequences
 
-- The binary and the npm version it replaced gave byte-identical `check`, `conformance`, `coverage` and `campaigns` output on the commit this started from, and identical `check --json` with 27 planted violations.
+- The binary and the npm **command** it replaced gave byte-identical `check`, `conformance`, `coverage` and `campaigns` output on the commit this started from, and identical `check --json` with 27 planted violations. That compares one command with the other. It says nothing about the oxlint plugin, which judged files neither command walks.
+- **Coverage is lost with the plugin.** goodbones walks `.ts`, `.tsx`, `.mts`, `.cts` and `.svelte` under `packages/`. Nothing holds these files to the policy any more:
+  - `.js`, `.mjs`, `.jsx` and `.d.ts` files under `packages/`. A `packages/web/services/x.js` that re-exports a server module was refused by `pnpm lint` before and passes every gate now. Two tracked files are affected, `packages/components/postcss.config.mjs` and `packages/web/src/app.d.ts`. The gap is the engine's, [goodbones#317](https://github.com/dataquail/goodbones/issues/317), and is not worked around here.
+  - Files outside `packages/`: `scripts/`, `tools/` and the root's own. The plugin held a staged `.ts` file there to the repo-wide `deny` rules and to the unresolved-import error. CI never did, and the roots stay `packages`.
+- The hook judges the working tree, not the index. A violation that is staged but already fixed in the working tree is committed, and CI's Lint job refuses it. An unstaged violation blocks a clean commit.
 - `pnpm lint` no longer reports architecture violations, and the oxlint editor extension no longer shows them. `goodbones-lsp`, installed beside the binary, does, through a generic LSP client.
 - Every commit runs the check, which takes about a second.
 - An install needs access to GitHub releases, or `SKIP_GOODBONES`. There is no Windows binary; work inside WSL.

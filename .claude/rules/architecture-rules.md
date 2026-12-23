@@ -4,7 +4,8 @@
 **Backing ADRs:** 0008 (architecture enforcement), 0025 (oxlint as the linter), 0027 (architecture rules as configuration), 0028 (the manifest), 0029 (the engine as a dependency), 0030 (surfaces, graph rules and ratchets), 0031 (the manifest as YAML, one file per package), 0033 (campaigns), 0042 (the binary).
 
 Architectural enforcement is one command, `pnpm lint:architecture` (`goodbones check packages`),
-over one assembled manifest. The pre-commit hook and CI's Lint job both run it. oxlint has no part
+over one assembled manifest. The pre-commit hook (over the working tree, not the
+index) and CI's Lint job both run it. oxlint has no part
 in it.
 
 | Where                                  | What it owns                                                                                                                      |
@@ -441,6 +442,10 @@ from a new rule is a fix or a decision written beside the rule, not a baseline
 entry.
 
 ## What the check does not read
+
+**A `.js`, `.mjs`, `.jsx` or `.d.ts` file, or anything outside `packages/`.** goodbones walks
+`.ts`, `.tsx`, `.mts`, `.cts` and `.svelte` under the root it is given, so no rule holds the others:
+a `.js` file in a closed folder passes (goodbones#317, ADR-0042). Write TypeScript.
 
 **A Svelte component's markup.** goodbones reads a `.svelte` file's script blocks, so every
 family reaches a component's imports, exports and declarations. An element, an attribute or an
