@@ -128,7 +128,7 @@ Two trees: `primitives/` (atoms) and `patterns/` (molecules + organisms). Direct
 ## Gotchas
 
 - **Kit 3**: no `$lib` (use `@/`), `$app/env` instead of `$app/environment`, `Handle` from `@sveltejs/kit/hooks`, no `svelte.config.js` — the Alchemy SvelteKit resource injects its own adapter, and Kit's options live in `vite.config.ts`.
-- **goodbones' Svelte reader ends a `<script>` tag at the first `>`**: name a generics constraint in `<script module>` instead of writing `Record<string, unknown>` inside the attribute.
+- **goodbones' Svelte reader ends a `<script>` tag at the first `>`**: writing `Record<string, unknown>` inside the `generics` attribute switches off, silently, every rule about that component's imports, exports and members (goodbones#180). Name the constraint in `<script module>` instead.
 - **Under Vite dev the app hydrates late** (hundreds of module requests), so Playwright page objects navigate with `waitUntil: "networkidle"`.
 
 ## Run locally
