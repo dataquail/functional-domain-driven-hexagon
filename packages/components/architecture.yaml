@@ -6,7 +6,7 @@
 #
 # One node of the architecture policy: the root architecture.yaml includes this
 # file at "~/components/". A `.svelte` file is read through its script
-# blocks, by oxlint and by the CLI alike.
+# blocks.
 
 defs:
   # A Storybook story in Svelte CSF: the component's living spec and visual test.

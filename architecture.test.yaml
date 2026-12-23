@@ -1,0 +1,1067 @@
+# yaml-language-server: $schema=https://dataquail.github.io/goodbones/schema/architecture-test.schema.json
+#
+# What the assembled manifest is expected to refuse and to allow, judged by its own rules:
+#
+#   pnpm lint:edges
+#
+# No file named here has to exist. A refusal names its rule in `by`, so one refused for another
+# reason fails, and stands beside the nearest imports that are legal. A row that changes verdict is
+# either a regression or a decision, and both should be visible in a diff.
+
+imports:
+  # Domain.
+  - name: cross-module reach from a domain file
+    from: packages/server/src/modules/alpha/domain/one/one.root.ts
+    to: packages/server/src/modules/beta/domain/two/two.root.ts
+    expect: refused
+    by: "server-src/modules/{module}/domain/{subdomain}/imports"
+  - name: a domain file reaching for the database package
+    from: packages/server/src/modules/alpha/domain/one/one.root.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/modules/{module}/domain/{subdomain}/imports"
+  - name: a domain file reaching for a non-effect npm package
+    from: packages/server/src/modules/alpha/domain/one/one.root.ts
+    to: { external: "lodash" }
+    expect: refused
+    by: "server-src/modules/{module}/domain/{subdomain}/imports"
+  - name: a domain file reaching into another subdomain
+    from: packages/server/src/modules/alpha/domain/one/one.root.ts
+    to: packages/server/src/modules/alpha/domain/two/two.root.ts
+    expect: refused
+    by: "server-src/modules/{module}/domain/{subdomain}/imports"
+  - name: a domain file importing a test file
+    from: packages/server/src/modules/alpha/domain/one/one.root.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root-ops.test.ts
+    expect: refused
+    by: "repo/deny-0"
+  - name: a domain file importing effect
+    from: packages/server/src/modules/alpha/domain/one/one.root.ts
+    to: { external: "effect", path: "dist/Schema.js" }
+    expect: allowed
+  - name: "a domain file importing node:crypto"
+    from: packages/server/src/modules/alpha/domain/one/one.root.ts
+    to: { builtin: "node:crypto" }
+    expect: allowed
+  - name: "test → an undeclared npm package"
+    from: packages/server/src/modules/alpha/domain/one/one.root-ops.test.ts
+    to: { external: "lodash" }
+    expect: refused
+    by: "server-src/modules/{module}/domain/{subdomain}/*.test.ts/imports"
+  - name: a test file importing its harness
+    from: packages/server/src/modules/alpha/domain/one/one.root-ops.test.ts
+    to: { external: "@effect/vitest", path: "dist/index.js" }
+    expect: allowed
+  - name: a domain-service composing two subdomains
+    from: packages/server/src/modules/alpha/domain/domain-services/x.domain-service.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root.ts
+    expect: allowed
+
+  # Commands.
+  - name: "a command using node:crypto"
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: { builtin: "node:crypto" }
+    expect: refused
+    by: "server-src/modules/{module}/commands/imports"
+  - name: "a command reaching for @org/database"
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/modules/{module}/commands/imports"
+  - name: "a command reaching for @org/contracts"
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/contracts/src/Policy.ts
+    expect: refused
+    by: "server-src/modules/{module}/commands/imports"
+  - name: a command reaching into infrastructure
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts
+    expect: refused
+    by: "server-src/modules/{module}/commands/imports"
+  - name: a command reaching into its own queries
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/server/src/modules/alpha/queries/find.handler.ts
+    expect: refused
+    by: "server-src/modules/{module}/commands/imports"
+  - name: "a command reaching for another module's barrel"
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/server/src/modules/beta/beta.platform.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/imported-by"
+  - name: "a command naming a mail transport's Live"
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/server/src/globals/infrastructure/email/adapters/mailer-live.ts
+    expect: refused
+    by: "server-src/modules/{module}/commands/imports"
+  - name: a command reaching for a non-allowed npm package
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: { external: "lodash" }
+    expect: refused
+    by: "server-src/modules/{module}/commands/imports"
+  - name: a command importing effect/rpc
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: { external: "effect", path: "dist/rpc/RpcClient.js" }
+    expect: refused
+    by: "repo/deny-2"
+  - name: a use case naming a shared database Live
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/server/src/globals/infrastructure/database/transaction-driver-live.ts
+    expect: refused
+    by: "server-src/modules/{module}/commands/imports"
+  - name: a command handler using root-ops
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root-ops.ts
+    expect: allowed
+  - name: a command using the CQRS library
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: { external: "@effect-server-utils/cqrs", path: "dist/esm/index.js" }
+    expect: allowed
+  - name: a command using a notifications port
+    from: packages/server/src/modules/alpha/commands/do.handler.ts
+    to: packages/server/src/globals/infrastructure/email/ports/mailer.ts
+    expect: allowed
+
+  # Queries.
+  - name: a query handler reaching for root-ops
+    from: packages/server/src/modules/alpha/queries/find.handler.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root-ops.ts
+    expect: refused
+    by: "server-src/modules/{module}/queries/imports"
+  - name: a query loading an aggregate root
+    from: packages/server/src/modules/alpha/queries/find.handler.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root.ts
+    expect: refused
+    by: "server-src/modules/{module}/queries/imports"
+  - name: a query reaching for a repository port
+    from: packages/server/src/modules/alpha/queries/find.handler.ts
+    to: packages/server/src/modules/alpha/domain/one/one.repository.ts
+    expect: refused
+    by: "server-src/modules/{module}/queries/imports"
+  - name: a query reaching for a specification
+    from: packages/server/src/modules/alpha/queries/find.handler.ts
+    to: packages/server/src/modules/alpha/domain/one/one.specification.ts
+    expect: refused
+    by: "server-src/modules/{module}/queries/imports"
+  - name: a query reaching into commands
+    from: packages/server/src/modules/alpha/queries/find.handler.ts
+    to: packages/server/src/modules/alpha/commands/do.handler.ts
+    expect: refused
+    by: "server-src/modules/{module}/queries/imports"
+  - name: a query using a branded id
+    from: packages/server/src/modules/alpha/queries/find.handler.ts
+    to: packages/server/src/modules/alpha/domain/one/one.id.ts
+    expect: allowed
+  - name: a query using its own ACL port
+    from: packages/server/src/modules/alpha/queries/find.handler.ts
+    to: packages/server/src/modules/alpha/domain/ports/acl/beta.acl.ts
+    expect: allowed
+  - name: "a query using @org/database"
+    from: packages/server/src/modules/alpha/queries/find.handler.ts
+    to: packages/database/src/index.ts
+    expect: allowed
+
+  # Event handlers.
+  - name: an event-handler naming a foreign barrel
+    from: packages/server/src/modules/alpha/event-handlers/on-thing.handler.ts
+    to: packages/server/src/modules/beta/beta.platform.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/imported-by"
+  - name: "event-handler → @org/database"
+    from: packages/server/src/modules/alpha/event-handlers/on.handler.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/modules/{module}/event-handlers/imports"
+  - name: "event-handler → its own infrastructure"
+    from: packages/server/src/modules/alpha/event-handlers/on.handler.ts
+    to: packages/server/src/modules/alpha/infrastructure/repositories/x.repository-live.ts
+    expect: refused
+    by: "server-src/modules/{module}/event-handlers/imports"
+  - name: "event-handler → its own queries"
+    from: packages/server/src/modules/alpha/event-handlers/on.handler.ts
+    to: packages/server/src/modules/alpha/queries/find.handler.ts
+    expect: refused
+    by: "server-src/modules/{module}/event-handlers/imports"
+  - name: an event handler using its own domain events
+    from: packages/server/src/modules/alpha/event-handlers/on.handler.ts
+    to: packages/server/src/modules/alpha/domain/one/one.events.ts
+    expect: allowed
+
+  # Sagas.
+  - name: a saga reaching for a repository
+    from: packages/server/src/modules/alpha/sagas/x.saga.ts
+    to: packages/server/src/modules/alpha/domain/one/one.repository.ts
+    expect: refused
+    by: "server-src/modules/{module}/sagas/imports"
+  - name: a saga reaching for root-ops
+    from: packages/server/src/modules/alpha/sagas/x.saga.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root-ops.ts
+    expect: refused
+    by: "server-src/modules/{module}/sagas/imports"
+  - name: "a saga reaching for @org/database"
+    from: packages/server/src/modules/alpha/sagas/x.saga.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/modules/{module}/sagas/imports"
+  - name: a saga using its own domain events
+    from: packages/server/src/modules/alpha/sagas/x.saga.ts
+    to: packages/server/src/modules/alpha/domain/one/one.events.ts
+    expect: allowed
+  - name: a saga using its own command message
+    from: packages/server/src/modules/alpha/sagas/x.saga.ts
+    to: packages/server/src/modules/alpha/commands/do.command.ts
+    expect: allowed
+
+  # Policies.
+  - name: a policy reaching for a repository port
+    from: packages/server/src/modules/alpha/policies/is-x.policy.ts
+    to: packages/server/src/modules/alpha/domain/one/one.repository.ts
+    expect: refused
+    by: "server-src/modules/{module}/policies/imports"
+  - name: a policy loading an aggregate root
+    from: packages/server/src/modules/alpha/policies/is-x.policy.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root.ts
+    expect: refused
+    by: "server-src/modules/{module}/policies/imports"
+  - name: a policy reaching for a specification
+    from: packages/server/src/modules/alpha/policies/is-x.policy.ts
+    to: packages/server/src/modules/alpha/domain/one/one.specification.ts
+    expect: refused
+    by: "server-src/modules/{module}/policies/imports"
+  - name: a policy reaching into commands
+    from: packages/server/src/modules/alpha/policies/is-x.policy.ts
+    to: packages/server/src/modules/alpha/commands/do.handler.ts
+    expect: refused
+    by: "server-src/modules/{module}/policies/imports"
+  - name: a policy dispatching its own query
+    from: packages/server/src/modules/alpha/policies/is-x.policy.ts
+    to: packages/server/src/modules/alpha/queries/find.policy-query.ts
+    expect: allowed
+  - name: a policy using its own ACL port
+    from: packages/server/src/modules/alpha/policies/is-x.policy.ts
+    to: packages/server/src/modules/alpha/domain/ports/acl/beta.acl.ts
+    expect: allowed
+  - name: a policy using the authz DSL
+    from: packages/server/src/modules/alpha/policies/is-x.policy.ts
+    to: { external: "@effect-server-utils/authz", path: "dist/esm/index.js" }
+    expect: allowed
+  - name: "a policy using @org/contracts"
+    from: packages/server/src/modules/alpha/policies/is-x.policy.ts
+    to: packages/contracts/src/Policy.ts
+    expect: allowed
+  - name: "a policy reaching another module's wiring plane"
+    from: packages/server/src/modules/alpha/policies/alpha.policies.ts
+    to: packages/server/src/modules/beta/beta.module.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.module.ts/imported-by"
+
+  # Repositories.
+  - name: a repository Live reaching for entity-ops
+    from: packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts
+    to: packages/server/src/modules/alpha/domain/one/one.entity-ops.ts
+    expect: refused
+    by: "server-src/modules/{module}/domain/{subdomain}/*.aggregate-ops.ts/imported-by"
+  - name: infrastructure reaching into interface
+    from: packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts
+    to: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/repositories/imports"
+  - name: a repository Live reaching for a command
+    from: packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts
+    to: packages/server/src/modules/alpha/commands/do.handler.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/repositories/imports"
+  - name: a repository Live reaching for a query
+    from: packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts
+    to: packages/server/src/modules/alpha/queries/find.handler.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/repositories/imports"
+  - name: a repository Live reaching for the event bus
+    from: packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts
+    to: packages/server/src/globals/application/ports/event-bus.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/repositories/imports"
+  - name: a repository Live using its own domain
+    from: packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root.ts
+    expect: allowed
+  - name: "a repository Live using @org/database"
+    from: packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts
+    to: packages/database/src/index.ts
+    expect: allowed
+  - name: a repository Live naming a foreign barrel
+    from: packages/server/src/modules/alpha/infrastructure/repositories/x.repository-live.ts
+    to: packages/server/src/modules/beta/beta.platform.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/imported-by"
+  - name: a repository Live reaching foreign internals
+    from: packages/server/src/modules/alpha/infrastructure/repositories/x.repository-live.ts
+    to: packages/server/src/modules/beta/domain/two/two.root.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/repositories/imports"
+  - name: "repository Live → @org/contracts"
+    from: packages/server/src/modules/alpha/infrastructure/repositories/x.repository-live.ts
+    to: packages/contracts/src/Policy.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/repositories/imports"
+  - name: "repository Live → a third-party SDK"
+    from: packages/server/src/modules/alpha/infrastructure/repositories/x.repository-live.ts
+    to: { external: "stripe" }
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/repositories/imports"
+
+  # Clients.
+  - name: "the server's OIDC client importing Better Auth"
+    from: packages/server/src/modules/auth/infrastructure/clients/oidc.client.ts
+    to: { external: "better-auth", path: "dist/index.mjs" }
+    expect: refused
+    by: "repo/deny-5"
+  - name: "client adapter → @org/database"
+    from: packages/server/src/modules/alpha/infrastructure/clients/x.client-live.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/clients/imports"
+  - name: "client adapter → an undeclared SDK"
+    from: packages/server/src/modules/alpha/infrastructure/clients/x.client-live.ts
+    to: { external: "axios" }
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/clients/imports"
+  - name: a client adapter using a third-party SDK
+    from: packages/server/src/modules/alpha/infrastructure/clients/stripe.client-live.ts
+    to: { external: "stripe", path: "esm/stripe.esm.node.js" }
+    expect: allowed
+
+  # ACL adapters.
+  - name: "an ACL adapter reaching another module's wiring plane"
+    from: packages/server/src/modules/alpha/infrastructure/acl/beta.acl-live.ts
+    to: packages/server/src/modules/beta/beta.module.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.module.ts/imported-by"
+  - name: an ACL adapter bypassing the imports gateway
+    from: packages/server/src/modules/alpha/infrastructure/acl/beta.acl-live.ts
+    to: packages/server/src/modules/beta/beta.exports.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.exports.ts/imported-by"
+  - name: "ACL adapter → a repository port"
+    from: packages/server/src/modules/alpha/infrastructure/acl/beta.acl-live.ts
+    to: packages/server/src/modules/alpha/domain/one/one.repository.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/acl/imports"
+  - name: "ACL adapter → @org/database"
+    from: packages/server/src/modules/alpha/infrastructure/acl/beta.acl-live.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/modules/{module}/infrastructure/acl/imports"
+  - name: "an ACL adapter naming its own module's imports gateway"
+    from: packages/server/src/modules/alpha/infrastructure/acl/beta.acl-live.ts
+    to: packages/server/src/modules/alpha/alpha.imports.ts
+    expect: allowed
+
+  # Endpoints and their utils.
+  - name: an endpoint reaching for an ACL port
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: packages/server/src/modules/alpha/domain/ports/acl/beta.acl.ts
+    expect: refused
+    by: "server-src/modules/{module}/domain/ports/acl/*.acl.ts/imported-by"
+  - name: an endpoint naming a foreign barrel
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: packages/server/src/modules/beta/beta.platform.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/imported-by"
+  - name: "endpoint → its own repositories"
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: packages/server/src/modules/alpha/infrastructure/repositories/x.repository-live.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/imports"
+  - name: "endpoint → @org/database"
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/imports"
+  - name: "endpoint → an undeclared npm package"
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: { external: "lodash" }
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/imports"
+  - name: "an endpoint → the persistence helpers"
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: packages/server/src/globals/infrastructure/database/criteria-to-sql.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/imports"
+  - name: anything importing the Worker entrypoint
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: packages/server/src/platform/worker/main.ts
+    expect: refused
+    by: "server-src/platform/worker/main.ts/imported-by"
+  - name: an endpoint using its own commands
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: packages/server/src/modules/alpha/commands/do.handler.ts
+    expect: allowed
+  - name: "an endpoint using @org/contracts"
+    from: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    to: packages/contracts/src/api/Users.ts
+    expect: allowed
+  - name: an interface util reaching for a repository port
+    from: packages/server/src/modules/alpha/interface/http/x.util.ts
+    to: packages/server/src/modules/alpha/domain/one/one.repository.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/*.util.ts/imports"
+  - name: an interface util reaching for an ACL port
+    from: packages/server/src/modules/alpha/interface/http/x.util.ts
+    to: packages/server/src/modules/alpha/domain/ports/acl/beta.acl.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/*.util.ts/imports"
+  - name: an interface util reaching for a command
+    from: packages/server/src/modules/alpha/interface/http/x.util.ts
+    to: packages/server/src/modules/alpha/commands/do.handler.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/*.util.ts/imports"
+  - name: an interface util reaching for a module barrel
+    from: packages/server/src/modules/alpha/interface/http/x.util.ts
+    to: packages/server/src/modules/beta/beta.platform.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/imported-by"
+  - name: an interface util reaching for infrastructure
+    from: packages/server/src/modules/alpha/interface/http/x.util.ts
+    to: packages/server/src/modules/alpha/infrastructure/clients/x.client-live.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/*.util.ts/imports"
+  - name: "util → @org/contracts"
+    from: packages/server/src/modules/alpha/interface/http/x.util.ts
+    to: packages/contracts/src/Policy.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/http/*.util.ts/imports"
+  - name: an interface util using effect
+    from: packages/server/src/modules/alpha/interface/http/x.util.ts
+    to: { external: "effect", path: "dist/Effect.js" }
+    expect: allowed
+
+  # Event adapters.
+  - name: an event adapter loading a foreign root
+    from: packages/server/src/modules/alpha/interface/events/beta.event-adapter.ts
+    to: packages/server/src/modules/beta/domain/two/two.root.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/events/imports"
+  - name: an event adapter reaching for a repository
+    from: packages/server/src/modules/alpha/interface/events/beta.event-adapter.ts
+    to: packages/server/src/modules/alpha/domain/one/one.repository.ts
+    expect: refused
+    by: "server-src/modules/{module}/interface/events/imports"
+  - name: an event adapter bypassing the imports gateway
+    from: packages/server/src/modules/alpha/interface/events/beta.event-adapter.ts
+    to: packages/server/src/modules/beta/beta.exports.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.exports.ts/imported-by"
+  - name: an event adapter using its own command message
+    from: packages/server/src/modules/alpha/interface/events/beta.event-adapter.ts
+    to: packages/server/src/modules/alpha/commands/do.command.ts
+    expect: allowed
+  - name: an event adapter using its own domain events
+    from: packages/server/src/modules/alpha/interface/events/beta.event-adapter.ts
+    to: packages/server/src/modules/alpha/domain/one/one.events.ts
+    expect: allowed
+
+  # A module's root files.
+  - name: "a module Layer → the database Live"
+    from: packages/server/src/modules/alpha/alpha.module.ts
+    to: packages/server/src/globals/infrastructure/database/database-live.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.module.ts/imports"
+  - name: "a module Layer naming another module's barrel"
+    from: packages/server/src/modules/alpha/alpha.module.ts
+    to: packages/server/src/modules/beta/beta.platform.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/imported-by"
+  - name: "module root file → @org/database"
+    from: packages/server/src/modules/alpha/alpha.module.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.module.ts/imports"
+  - name: "module root file → @org/contracts"
+    from: packages/server/src/modules/alpha/alpha.module.ts
+    to: packages/contracts/src/Policy.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.module.ts/imports"
+  - name: a module Layer naming its own adapters
+    from: packages/server/src/modules/alpha/alpha.module.ts
+    to: packages/server/src/modules/alpha/infrastructure/repositories/x.repository-live.ts
+    expect: allowed
+  - name: "a module Layer providing another module's Layer"
+    from: packages/server/src/modules/alpha/alpha.module.ts
+    to: packages/server/src/modules/beta/beta.module.ts
+    expect: allowed
+  - name: an imports gateway reaching the wiring plane
+    from: packages/server/src/modules/alpha/alpha.imports.ts
+    to: packages/server/src/modules/beta/beta.module.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.imports.ts/imports"
+  - name: an imports gateway naming a foreign peer surface
+    from: packages/server/src/modules/alpha/alpha.imports.ts
+    to: packages/server/src/modules/beta/beta.exports.ts
+    expect: allowed
+  - name: "a platform surface naming another module's platform surface"
+    from: packages/server/src/modules/alpha/alpha.platform.ts
+    to: packages/server/src/modules/beta/beta.platform.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/imports"
+  - name: a barrel re-exporting infrastructure
+    from: packages/server/src/modules/alpha/alpha.platform.ts
+    to: packages/server/src/modules/alpha/infrastructure/repositories/x.repository-live.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/deny-0"
+  - name: a barrel re-exporting interface
+    from: packages/server/src/modules/alpha/alpha.platform.ts
+    to: packages/server/src/modules/alpha/interface/http/get.endpoint.ts
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/deny-1"
+  - name: "platform surface → effect"
+    from: packages/server/src/modules/alpha/alpha.platform.ts
+    to: { external: "effect" }
+    expect: refused
+    by: "server-src/modules/{module}/*.platform.ts/imports"
+  - name: a barrel re-exporting its domain
+    from: packages/server/src/modules/alpha/alpha.platform.ts
+    to: packages/server/src/modules/alpha/domain/one/one.id.ts
+    expect: allowed
+  - name: a handler map naming a port
+    from: packages/server/src/modules/alpha/alpha.command-handlers.ts
+    to: packages/server/src/modules/alpha/domain/ports/clients/x.client.ts
+    expect: allowed
+  - name: a handler map naming a notifications Live
+    from: packages/server/src/modules/alpha/alpha.command-handlers.ts
+    to: packages/server/src/globals/infrastructure/email/adapters/mailer-live.ts
+    expect: allowed
+
+  # The DDD kernel and the ports.
+  - name: "ddd/ids → the contracts package"
+    from: packages/server/src/globals/application/ddd/ids/user-id.ts
+    to: packages/contracts/src/Policy.ts
+    expect: refused
+    by: "server-src/globals/application/ddd/ids/imports"
+  - name: "ddd/ids → a module"
+    from: packages/server/src/globals/application/ddd/ids/user-id.ts
+    to: packages/server/src/modules/alpha/alpha.platform.ts
+    expect: refused
+    by: "server-src/globals/application/ddd/ids/imports"
+  - name: a shared id using effect
+    from: packages/server/src/globals/application/ddd/ids/user-id.ts
+    to: { external: "effect", path: "dist/Effect.js" }
+    expect: allowed
+  - name: "ddd/contracts → the event bus"
+    from: packages/server/src/globals/application/ddd/domain-event.ts
+    to: packages/server/src/globals/application/ports/event-bus.ts
+    expect: refused
+    by: "server-src/globals/application/ddd/imports"
+  - name: "ddd/contracts → @org/database"
+    from: packages/server/src/globals/application/ddd/domain-event.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/globals/application/ddd/imports"
+  - name: the DDD event vocabulary using the CQRS library
+    from: packages/server/src/globals/application/ddd/domain-event.ts
+    to: { external: "@effect-server-utils/cqrs" }
+    expect: allowed
+  - name: "ddd/event-bus → the contracts tier"
+    from: packages/server/src/globals/application/ports/event-bus.ts
+    to: packages/server/src/globals/application/ddd/specification.ts
+    expect: refused
+    by: "server-src/globals/application/ports/imports"
+  - name: the event bus port using the CQRS library
+    from: packages/server/src/globals/application/ports/event-bus.ts
+    to: { external: "@effect-server-utils/cqrs" }
+    expect: allowed
+
+  # Shared infrastructure.
+  - name: a host-runtime seam naming the database kernel
+    from: packages/server/src/globals/infrastructure/runtime/execution-context.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/runtime/imports"
+  - name: the ExecutionContext seam using effect
+    from: packages/server/src/globals/infrastructure/runtime/execution-context.ts
+    to: { external: "effect", path: "dist/Effect.js" }
+    expect: allowed
+  - name: the span exporter reaching into a module
+    from: packages/server/src/globals/infrastructure/observability/tracer-live.ts
+    to: packages/server/src/modules/alpha/alpha.platform.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/observability/imports"
+  - name: the span exporter reading the typed environment
+    from: packages/server/src/globals/infrastructure/observability/tracer-live.ts
+    to: packages/server/src/globals/infrastructure/config/env-vars.ts
+    expect: allowed
+  - name: a globals file importing a spec file
+    from: packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts
+    to: packages/server/src/globals/infrastructure/database/criteria-to-sql.test.ts
+    expect: refused
+    by: "repo/deny-0"
+  - name: "the endpoint helper → a module"
+    from: packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts
+    to: packages/server/src/modules/alpha/alpha.platform.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/framework/http/http-endpoint.ts/imports"
+  - name: the endpoint helper using effect
+    from: packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts
+    to: { external: "effect", path: "dist/Effect.js" }
+    expect: allowed
+  - name: "the server's CQRS runtime importing cloudflare:workers outside platform/worker/"
+    from: packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts
+    to: { external: "@cloudflare/workers-types", path: "index.d.ts" }
+    expect: refused
+    by: "repo/deny-10"
+  - name: "cqrs runtime → a module's internals"
+    from: packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts
+    to: packages/server/src/modules/alpha/commands/do.handler.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/cqrs/imports"
+  - name: "cqrs runtime → @org/database"
+    from: packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/cqrs/imports"
+  - name: "the CQRS runtime naming a module's platform surface"
+    from: packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts
+    to: packages/server/src/modules/alpha/alpha.platform.ts
+    expect: allowed
+  - name: "framework/http/api.ts → a module"
+    from: packages/server/src/globals/infrastructure/framework/http/api.ts
+    to: packages/server/src/modules/alpha/interface/http/alpha.endpoint-groups.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/framework/http/api.ts/imports"
+  - name: "framework/http/api.ts → @org/database"
+    from: packages/server/src/globals/infrastructure/framework/http/api.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/framework/http/api.ts/imports"
+  - name: framework/http/api.ts naming the contracts
+    from: packages/server/src/globals/infrastructure/framework/http/api.ts
+    to: packages/contracts/src/Policy.ts
+    expect: allowed
+  - name: the auth kernel reaching past a barrel
+    from: packages/server/src/globals/infrastructure/auth/authz.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/auth/imports"
+  - name: "auth kernel → @org/database"
+    from: packages/server/src/globals/infrastructure/auth/authz.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/auth/imports"
+  - name: the auth kernel using the authz DSL
+    from: packages/server/src/globals/infrastructure/auth/authz.ts
+    to: { external: "@effect-server-utils/authz" }
+    expect: allowed
+  - name: a middleware reaching past a barrel
+    from: packages/server/src/globals/infrastructure/framework/middlewares/auth-middleware-live.ts
+    to: packages/server/src/modules/alpha/commands/do.handler.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/framework/middlewares/imports"
+  - name: the auth middleware naming the ExecutionContext seam
+    from: packages/server/src/globals/infrastructure/framework/middlewares/auth-middleware-live.ts
+    to: packages/server/src/globals/infrastructure/runtime/execution-context.ts
+    expect: allowed
+  - name: "persistence → a module"
+    from: packages/server/src/globals/infrastructure/database/criteria-to-sql.ts
+    to: packages/server/src/modules/alpha/domain/one/one.root.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/database/criteria-to-sql.ts/imports"
+  - name: "criteria-to-sql → @org/database"
+    from: packages/server/src/globals/infrastructure/database/criteria-to-sql.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/database/criteria-to-sql.ts/imports"
+  - name: criteria-to-sql using the specification kit
+    from: packages/server/src/globals/infrastructure/database/criteria-to-sql.ts
+    to: packages/server/src/globals/application/ddd/specification.ts
+    expect: allowed
+  - name: "a mail transport → @org/database"
+    from: packages/server/src/globals/infrastructure/email/adapters/ses-mailer-live.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/email/adapters/imports"
+  - name: "a mail transport → an undeclared SDK"
+    from: packages/server/src/globals/infrastructure/email/adapters/ses-mailer-live.ts
+    to: { external: "mailgun" }
+    expect: refused
+    by: "server-src/globals/infrastructure/email/adapters/imports"
+  - name: a mail transport using the Mailer port
+    from: packages/server/src/globals/infrastructure/email/adapters/ses-mailer-live.ts
+    to: packages/server/src/globals/infrastructure/email/ports/mailer.ts
+    expect: allowed
+  - name: "the daily mail cap → a mail transport"
+    from: packages/server/src/globals/infrastructure/email/quota/daily-capped-mailer-live.ts
+    to: packages/server/src/globals/infrastructure/email/adapters/cloudflare-email-mailer-live.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/email/quota/imports"
+  - name: "the daily mail cap → @org/database"
+    from: packages/server/src/globals/infrastructure/email/quota/daily-capped-mailer-live.ts
+    to: packages/database/src/index.ts
+    expect: allowed
+  - name: "config → @org/contracts"
+    from: packages/server/src/globals/infrastructure/config/env-vars.ts
+    to: packages/contracts/src/Policy.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/config/imports"
+  - name: "config → @org/database"
+    from: packages/server/src/globals/infrastructure/config/env-vars.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/config/imports"
+  - name: "config → the rest of globals"
+    from: packages/server/src/globals/infrastructure/config/env-vars.ts
+    to: packages/server/src/globals/application/ddd/ids/user-id.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/config/imports"
+  - name: "config → a module barrel"
+    from: packages/server/src/globals/infrastructure/config/env-vars.ts
+    to: packages/server/src/modules/alpha/alpha.platform.ts
+    expect: refused
+    by: "server-src/globals/infrastructure/config/imports"
+  - name: config using effect
+    from: packages/server/src/globals/infrastructure/config/env-vars.ts
+    to: { external: "effect", path: "dist/Effect.js" }
+    expect: allowed
+
+  # The composition roots.
+  - name: "the server's composition root importing Alchemy"
+    from: packages/server/src/platform/worker/main.ts
+    to: { external: "alchemy", path: "lib/Cloudflare/index.js" }
+    expect: refused
+    by: "repo/deny-3"
+  - name: the Worker entrypoint reaching past a barrel
+    from: packages/server/src/platform/worker/main.ts
+    to: packages/server/src/modules/alpha/commands/do.handler.ts
+    expect: refused
+    by: "server-src/modules/{module}/imported-by"
+  - name: "the server's Worker entrypoint importing cloudflare:workers and its binding types"
+    from: packages/server/src/platform/worker/main.ts
+    to: { external: "@cloudflare/workers-types", path: "index.d.ts" }
+    expect: allowed
+  - name: the Worker entrypoint using a barrel
+    from: packages/server/src/platform/worker/main.ts
+    to: packages/server/src/modules/alpha/alpha.platform.ts
+    expect: allowed
+  - name: a test importing the Worker entrypoint
+    from: packages/server/src/test-utils/test-server.ts
+    to: packages/server/src/platform/worker/main.ts
+    expect: refused
+    by: "server-src/platform/worker/main.ts/imported-by"
+  - name: "the test server using a module's platform surface"
+    from: packages/server/src/test-utils/test-server.ts
+    to: packages/server/src/modules/alpha/alpha.platform.ts
+    expect: allowed
+
+  # Contracts, database and jobs.
+  - name: contracts reaching the server
+    from: packages/contracts/src/Policy.ts
+    to: packages/server/src/globals/infrastructure/framework/http/api.ts
+    expect: refused
+    by: "contracts/imports"
+  - name: contracts reaching the database
+    from: packages/contracts/src/Policy.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "contracts/imports"
+  - name: contracts reaching an undeclared package
+    from: packages/contracts/src/Policy.ts
+    to: { external: "zod" }
+    expect: refused
+    by: "contracts/imports"
+  - name: a contract using effect
+    from: packages/contracts/src/Policy.ts
+    to: { external: "effect", path: "dist/Effect.js" }
+    expect: allowed
+  - name: jobs reaching the server
+    from: packages/jobs/src/jobs/cleanup.ts
+    to: packages/server/src/globals/infrastructure/framework/http/api.ts
+    expect: refused
+    by: "jobs/imports"
+  - name: jobs reaching a module
+    from: packages/jobs/src/jobs/cleanup.ts
+    to: packages/server/src/modules/todos/index.ts
+    expect: refused
+    by: "jobs/imports"
+  - name: jobs reaching the contracts
+    from: packages/jobs/src/jobs/cleanup.ts
+    to: packages/contracts/src/Policy.ts
+    expect: refused
+    by: "jobs/imports"
+  - name: jobs using the database kernel
+    from: packages/jobs/src/jobs/cleanup.ts
+    to: packages/database/src/index.ts
+    expect: allowed
+  - name: the database kernel reaching the contracts
+    from: packages/database/src/Database.ts
+    to: packages/contracts/src/Policy.ts
+    expect: refused
+    by: "database/imports"
+  - name: "@org/database using the driver"
+    from: packages/database/src/Database.ts
+    to: { external: "@effect/sql-pg", path: "dist/index.js" }
+    expect: allowed
+
+  # The client packages.
+  - name: "the CLI importing @effect/sql-pg"
+    from: packages/cli/src/main.ts
+    to: { external: "@effect/sql-pg", path: "dist/index.js" }
+    expect: refused
+    by: "repo/deny-1"
+  - name: the CLI reaching the server
+    from: packages/cli/src/main.ts
+    to: packages/server/src/globals/infrastructure/framework/http/api.ts
+    expect: refused
+    by: "cli/imports"
+  - name: the CLI using api-client
+    from: packages/cli/src/main.ts
+    to: packages/api-client/src/index.ts
+    expect: allowed
+  - name: api-client reaching the server
+    from: packages/api-client/src/client.ts
+    to: packages/server/src/globals/infrastructure/framework/http/api.ts
+    expect: refused
+    by: "api-client/imports"
+  - name: api-client reaching the database
+    from: packages/api-client/src/client.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "api-client/imports"
+  - name: api-client using the contracts
+    from: packages/api-client/src/client.ts
+    to: packages/contracts/src/CliApi.ts
+    expect: allowed
+  - name: the CLI reaching the database
+    from: packages/cli/src/commands/todos.ts
+    to: packages/database/src/index.ts
+    expect: refused
+    by: "cli/imports"
+  - name: mcp reaching into the CLI
+    from: packages/mcp/src/main.ts
+    to: packages/cli/src/commands/todos.ts
+    expect: refused
+    by: "mcp/imports"
+  - name: mcp reaching the server
+    from: packages/mcp/src/main.ts
+    to: packages/server/src/globals/infrastructure/framework/http/api.ts
+    expect: refused
+    by: "mcp/imports"
+  - name: mcp using api-client
+    from: packages/mcp/src/main.ts
+    to: packages/api-client/src/index.ts
+    expect: allowed
+
+  # Infrastructure as code and identity.
+  - name: "@org/infra declaring the stack with Alchemy"
+    from: packages/infra/alchemy.run.ts
+    to: { external: "alchemy", path: "lib/index.js" }
+    expect: allowed
+  - name: "@org/identity configuring Better Auth"
+    from: packages/identity/src/auth/identity-auth.ts
+    to: { external: "better-auth", path: "dist/index.mjs" }
+    expect: allowed
+
+  # The component library.
+  - name: a component importing a spec file
+    from: packages/components/primitives/button.svelte
+    to: packages/components/primitives/button.test.ts
+    expect: refused
+    by: "repo/deny-0"
+  - name: a pattern importing a feature
+    from: packages/components/patterns/app-shell.svelte
+    to: packages/web/features/orgs/org-picker/org-picker.view.svelte
+    expect: refused
+    by: "components/patterns/imports"
+  - name: a Svelte pattern reaching a UI library
+    from: packages/components/patterns/app-shell.svelte
+    to: { external: "bits-ui", path: "dist/index.js" }
+    expect: refused
+    by: "repo/deny-7"
+  - name: a Svelte pattern using a primitive
+    from: packages/components/patterns/app-shell.svelte
+    to: packages/components/primitives/stack.svelte
+    expect: allowed
+  - name: a Svelte component importing web
+    from: packages/components/primitives/spinner.svelte
+    to: packages/web/services/atom/api-atoms.shared.ts
+    expect: refused
+    by: "components/primitives/imports"
+  - name: a Svelte primitive using bits-ui
+    from: packages/components/primitives/dialog.svelte
+    to: { external: "bits-ui", path: "dist/index.js" }
+    expect: allowed
+  - name: a Svelte story using its component
+    from: packages/components/primitives/spinner.stories.svelte
+    to: packages/components/primitives/spinner.svelte
+    expect: allowed
+
+  # The web app.
+  - name: a View importing a spec file
+    from: packages/web/features/orgs/org-picker/org-picker.view.svelte
+    to: packages/web/features/orgs/org-picker/org-picker.view-model.test.ts
+    expect: refused
+    by: "repo/deny-0"
+  - name: a View importing effect/Effect
+    from: packages/web/features/orgs/org-picker/org-picker.view.svelte
+    to: { external: "effect", path: "dist/Effect.js" }
+    expect: refused
+    by: "web/features/{feature}/**/*.view.svelte/imports"
+  - name: a feature importing a route
+    from: packages/web/features/orgs/org-picker/org-picker.view.svelte
+    to: "packages/web/src/routes/(authed)/+layout.svelte"
+    expect: refused
+    by: "web/features/{feature}/**/*.view.svelte/imports"
+  - name: a cross-feature import
+    from: packages/web/features/orgs/org-picker/org-picker.view.svelte
+    to: packages/web/features/users/user-list.view-model.ts
+    expect: refused
+    by: "web/features/{feature}/**/*.view.svelte/imports"
+  - name: a ViewModel importing a View
+    from: packages/web/features/orgs/org-picker/org-picker.view-model.ts
+    to: packages/web/features/orgs/org-picker/org-picker.view.svelte
+    expect: refused
+    by: "web/features/{feature}/**/*.view-model.ts/imports"
+  - name: web importing TanStack (refused by the web allowlist)
+    from: packages/web/services/atom/api-atoms.shared.ts
+    to: { external: "@tanstack/svelte-query" }
+    expect: refused
+    by: "web/services/imports"
+  - name: the Model reaching a Svelte UI library
+    from: packages/web/services/atom/api-atoms.shared.ts
+    to: { external: "bits-ui", path: "dist/index.js" }
+    expect: refused
+    by: "repo/deny-7"
+  - name: "the Svelte app's Model importing a feature"
+    from: packages/web/services/atom/api-atoms.shared.ts
+    to: packages/web/features/users/user-list.view-model.ts
+    expect: refused
+    by: "web/services/imports"
+  - name: the Model using the contracts
+    from: packages/web/services/atom/api-atoms.shared.ts
+    to: packages/contracts/src/Policy.ts
+    expect: allowed
+  - name: a Svelte View reaching the Model past its ViewModel
+    from: packages/web/features/users/user-list.view.svelte
+    to: packages/web/services/atom/api-atoms.shared.ts
+    expect: refused
+    by: "web/features/{feature}/*.view.svelte/imports"
+  - name: a Svelte View reaching the registry
+    from: packages/web/features/users/user-list.view.svelte
+    to: packages/web/services/bridge/registry-context.ts
+    expect: refused
+    by: "web/features/{feature}/*.view.svelte/imports"
+  - name: a Svelte View reaching a UI library past the primitives
+    from: packages/web/features/users/user-list.view.svelte
+    to: { external: "bits-ui", path: "dist/index.js" }
+    expect: refused
+    by: "repo/deny-7"
+  - name: a Svelte View reading its ViewModel
+    from: packages/web/features/users/user-list.view.svelte
+    to: packages/web/features/users/user-list.view-model.ts
+    expect: allowed
+  - name: a Svelte View reading through the bridge
+    from: packages/web/features/users/user-list.view.svelte
+    to: packages/web/services/bridge/atom-bridge.svelte.ts
+    expect: allowed
+  - name: a Svelte View composing a pattern
+    from: packages/web/features/users/user-list.view.svelte
+    to: packages/components/patterns/pagination.svelte
+    expect: allowed
+  - name: a Svelte ViewModel naming the bridge
+    from: packages/web/features/users/user-list.view-model.ts
+    to: packages/web/services/bridge/atom-bridge.svelte.ts
+    expect: refused
+    by: "web/features/{feature}/*.view-model.ts/imports"
+  - name: a Svelte ViewModel naming Svelte
+    from: packages/web/features/users/user-list.view-model.ts
+    to: { external: "svelte" }
+    expect: refused
+    by: "web/features/{feature}/*.view-model.ts/imports"
+  - name: a Svelte ViewModel reading the Model
+    from: packages/web/features/users/user-list.view-model.ts
+    to: packages/web/services/atom/api-atoms.shared.ts
+    expect: allowed
+  - name: the Svelte app reaching the server
+    from: packages/web/services/api-client.server.ts
+    to: packages/server/src/globals/application/ddd/domain-event.ts
+    expect: refused
+    by: "web/services/imports"
+  - name: a route composing a View and the hydration boundary
+    from: "packages/web/src/routes/(authed)/users/+page.svelte"
+    to: packages/web/services/bridge/hydration-boundary.svelte
+    expect: allowed
+
+graph:
+  - name: a domain file reaching a repository Live through a sibling
+    edges:
+      packages/server/src/modules/alpha/domain/one/one.root.ts:
+        [packages/server/src/modules/alpha/domain/one/one.specification.ts]
+      packages/server/src/modules/alpha/domain/one/one.specification.ts:
+        [packages/server/src/modules/alpha/infrastructure/repositories/one.repository-live.ts]
+    expect: refused
+    by: domain-reaches-no-adapter
+  - name: a domain test reaching a repository fake
+    edges:
+      packages/server/src/modules/alpha/domain/one/one.root-ops.test.ts:
+        [packages/server/src/modules/alpha/infrastructure/repositories/one.repository-fake.ts]
+    expect: allowed
+  - name: a command reaching an endpoint through its message
+    edges:
+      packages/server/src/modules/alpha/commands/do.handler.ts:
+        [packages/server/src/modules/alpha/commands/do.command.ts]
+      packages/server/src/modules/alpha/commands/do.command.ts:
+        [packages/server/src/modules/alpha/interface/http/get.endpoint.ts]
+    expect: refused
+    by: use-cases-reach-no-adapter
+  - name: a command reaching a port that reaches nothing
+    edges:
+      packages/server/src/modules/alpha/commands/do.handler.ts:
+        [packages/server/src/modules/alpha/domain/one/one.repository.ts]
+    expect: allowed
+  - name: globals reaching a module Layer past its barrel
+    edges:
+      packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts:
+        [packages/server/src/modules/alpha/alpha.module.ts]
+    expect: refused
+    by: globals-reach-modules-only-through-barrels
+  - name: globals reaching a module Layer through its barrel
+    edges:
+      packages/server/src/globals/infrastructure/cqrs/cqrs-runtime.ts:
+        [packages/server/src/modules/alpha/alpha.platform.ts]
+      packages/server/src/modules/alpha/alpha.platform.ts:
+        [packages/server/src/modules/alpha/alpha.module.ts]
+    expect: allowed
+  - name: web reaching the server through the contracts package
+    edges:
+      packages/web/services/atom/api-atoms.shared.ts: [packages/contracts/src/Policy.ts]
+      packages/contracts/src/Policy.ts:
+        [packages/server/src/globals/infrastructure/config/env-vars.ts]
+    expect: refused
+    by: web-never-reaches-the-server
+  - name: web reaching the contracts package
+    edges:
+      packages/web/services/atom/api-atoms.shared.ts: [packages/contracts/src/Policy.ts]
+    expect: allowed
+  - name: the contracts package reaching the database kernel
+    edges:
+      packages/contracts/src/Policy.ts: [packages/database/src/index.ts]
+    expect: refused
+    by: contracts-reach-nothing
+  - name: two globals files importing each other
+    edges:
+      packages/server/src/globals/infrastructure/framework/http/api.ts:
+        [packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts]
+      packages/server/src/globals/infrastructure/framework/http/http-endpoint.ts:
+        [packages/server/src/globals/infrastructure/framework/http/api.ts]
+    expect: refused
+    by: no-cycles
+  - name: a domain file nothing imports
+    edges:
+      packages/server/src/modules/alpha/commands/do.handler.ts:
+        [packages/server/src/modules/alpha/domain/one/one.repository.ts]
+    files: [packages/server/src/modules/alpha/domain/one/one.errors.ts]
+    expect: refused
+    by: no-orphans
+  - name: a repository fake nothing imports
+    edges:
+      packages/server/src/modules/alpha/commands/do.handler.ts:
+        [packages/server/src/modules/alpha/domain/one/one.repository.ts]
+    files: [packages/server/src/modules/alpha/infrastructure/repositories/one.repository-fake.ts]
+    expect: allowed

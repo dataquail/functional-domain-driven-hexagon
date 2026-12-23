@@ -1,12 +1,12 @@
 # Rule: server file taxonomy (layout + test parity)
 
-**Scope:** `packages/server/src/` — read before creating any new file kind, test, fake, or stereotype. Enforced by `pnpm lint`.
-**Backing ADRs:** 0008 (architecture enforcement), 0027 (architecture rules as configuration).
+**Scope:** `packages/server/src/` — read before creating any new file kind, test, fake, or stereotype. Enforced by `pnpm lint:architecture`.
+**Backing ADRs:** 0008 (architecture enforcement), 0027 (architecture rules as configuration), 0042 (the binary).
 
 The file taxonomy — layout (which file kinds a folder admits), sibling parity
 (required tests/fakes/stories), and the folders a module may have — lives in
 `packages/server/architecture.yaml`, written at the node of the tree it describes and enforced
-by `architecture/structure` under `pnpm lint` (in-editor + CI). Each node
+by `pnpm lint:architecture` (pre-commit + CI). Each node
 carries a didactic `message` telling you _what to do_, not just that a file is
 misplaced. To add a genuinely new file kind or stereotype, declare it there —
 deliberately, not by working around the check.
@@ -24,7 +24,7 @@ An exemption is a `requiresNot` on the file node that would otherwise owe the
 sibling — the `login`/`logout` endpoints are the only ones. There is no "specific
 pattern beats the catch-all" precedence to reason about.
 
-**Parity.** If you create any of these without its sibling, `pnpm lint` fails:
+**Parity.** If you create any of these without its sibling, `pnpm lint:architecture` fails:
 
 | When you create…                            | Write a sibling…                                                                                            |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -62,6 +62,6 @@ still blocks stray-named files, and an orphan handler still owes its test. A
 completely empty stray folder (no linted files) is never visited, so it escapes —
 low risk, and inherent to a per-file check.
 
-**Every rule carries a `probe`** — a path it must reject — and the plugin refuses
+**Every rule carries a `probe`** — a path it must reject — and goodbones refuses
 to load if any rule fails its own. A taxonomy rule that has drifted into matching
 nothing is the failure this whole apparatus exists to prevent.

@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// The architectural rules (ADR-0008 taxonomy, ADR-0020 data boundaries, and the
-// local rules) run through oxlint's JS plugin system, which is alpha. The
+// Three tools enforce the rules here: goodbones the architecture policy, oxlint
+// the code rules (its JS plugin system is alpha), ESLint the Svelte markup. The
 // failure mode that matters is not a crash but a rule going silently vacuous —
-// still configured, still "passing", enforcing nothing. A clean lint run cannot
+// still configured, still "passing", enforcing nothing. A clean run cannot
 // distinguish that from a clean codebase.
 //
 // So each rule gets a probe: a file that violates it, written to the path its
 // globs actually match, linted, and asserted on. A rule that stops firing fails
 // this script loudly instead of quietly disarming an ADR.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -20,10 +20,11 @@ const repoRoot = process.cwd();
 // `enforceExistence` rule fires on such a file whether or not its sibling
 // exists — a parity probe named that way passes vacuously, which is the exact
 // failure mode this script exists to catch.
-/** @type {Array<{rule: string, file: string, source: string, message?: string, linter?: "eslint"}>} */
+/** @type {Array<{rule: string, file: string, source: string, message?: string, linter?: "eslint" | "goodbones"}>} */
 const PROBES = [
   {
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/layout",
     file: "packages/server/src/modules/todos/zzprobe-stray.ts",
     source: "export const probe = 1;\n",
   },
@@ -31,18 +32,21 @@ const PROBES = [
     // Naming: the stereotype suffix is right, the concept name in front of it
     // is not. Without this the layout rule admits the file and nothing else
     // looks at the name.
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/commands/naming",
     file: "packages/server/src/modules/todos/commands/zzProbeStray.handler.ts",
     source: "export const probe = 1;\n",
   },
   {
     // Named after its folder: the right shape, the wrong aggregate.
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/domain/{subdomain}/*.root.ts/naming",
     file: "packages/server/src/modules/todos/domain/todo/zzprobe-stray.root.ts",
     source: "export const probe = 1;\n",
   },
   {
-    rule: "architecture/exports",
+    linter: "goodbones",
+    rule: "bus-factories-at-composition-roots",
     file: "packages/server/src/modules/todos/commands/zzprobe-bus.handler.ts",
     source:
       'import { makeCommandBus } from "@effect-server-utils/cqrs";\n\nexport const probe = makeCommandBus;\n',
@@ -50,19 +54,22 @@ const PROBES = [
   {
     // The surface family: what a file may export. A default export where the
     // manifest admits none, and a star re-export where it admits none.
-    rule: "architecture/surface",
+    linter: "goodbones",
+    rule: "server-src/surface-0",
     file: "packages/server/src/zzprobe-default.ts",
     source: "const probe = 1;\nexport default probe;\n",
   },
   {
-    rule: "architecture/surface",
+    linter: "goodbones",
+    rule: "server-src/surface-1",
     file: "packages/server/src/modules/todos/commands/zzprobe-star.command.ts",
     source: 'export * from "@/modules/todos/commands/create-todo.command.js";\n',
   },
   {
     // A handler file with two handlers in it — the count demand, which is a
     // statement about the file's whole surface rather than any one site.
-    rule: "architecture/surface",
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/commands/*.handler.ts/surface-0",
     file: "packages/server/src/modules/todos/commands/zzprobe-two.handler.ts",
     source: "export const zzProbeOneHandler = 1;\nexport const zzProbeTwoHandler = 2;\n",
   },
@@ -73,14 +80,16 @@ const PROBES = [
       "const items: Array<number> = [];\nconst target: Array<number> = [];\ntarget.push(...items);\n\nexport const probe = target;\n",
   },
   {
-    rule: "architecture/exports",
+    linter: "goodbones",
+    rule: "no-effect-namespace-imports",
     file: "packages/server/src/zzprobe-effect-ns.ts",
     source: 'import { Effect } from "effect";\n\nexport const probe = Effect;\n',
   },
   {
-    // A namespace binding of a fenced library: the plugin now sees `import *
+    // A namespace binding of a fenced library: goodbones sees `import *
     // as`, `export *`, `import()` and `require()` as the one `*` binding.
-    rule: "architecture/exports",
+    linter: "goodbones",
+    rule: "no-whole-server-utils-imports",
     file: "packages/server/src/modules/todos/commands/zzprobe-ns.handler.ts",
     source: 'import * as Cqrs from "@effect-server-utils/cqrs";\n\nexport const probe = Cqrs;\n',
   },
@@ -170,22 +179,25 @@ const PROBES = [
       'import { probe as p } from "../../contracts/src/index.js";\n\nexport const probe = p;\n',
   },
   {
-    rule: "architecture/members",
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/domain/{subdomain}/*.repository.ts/members-0",
     file: "packages/server/src/modules/todos/domain/todo/zzprobe-dumb.repository.ts",
     source:
       "export type ProbeRepositoryShape = {\n  readonly findOneById: (id: string) => string;\n};\n",
   },
   {
-    // oxlint hands a Svelte component's script blocks to the plugin; these two
-    // prove both families reach a `.svelte` file: a component without its story,
+    // goodbones reads a Svelte component's script blocks; these two prove both
+    // families reach a `.svelte` file: a component without its story,
     // and one that imports the web app.
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "components/primitives/*.svelte/requires",
     message: "needs a sibling *.stories.svelte",
     file: "packages/components/primitives/zzprobe-parity.svelte",
     source: '<script lang="ts">\n  const probe = 1;\n</script>\n\n<span>{probe}</span>\n',
   },
   {
-    rule: "architecture/imports",
+    linter: "goodbones",
+    rule: "components/primitives/imports",
     file: "packages/components/primitives/zzprobe-web.svelte",
     source:
       '<script lang="ts">\n  import { probe } from "../../web/test/setup";\n</script>\n\n<span>{probe}</span>\n',
@@ -195,33 +207,37 @@ const PROBES = [
     // unprobed — only layout was. These three cover its distinct mechanisms:
     // the cross-folder port trio, a same-folder {node-name}.test.ts, and the
     // {node-name}.integration.test.ts variant.
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/domain/{subdomain}/*.repository.ts/requires",
     file: "packages/server/src/modules/todos/domain/todo/zzprobe-parity.repository.ts",
     source:
       "export type ProbeRepositoryShape = {\n  readonly findOne: (spec: unknown) => unknown;\n};\n",
   },
   {
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/commands/*.handler.ts/requires",
     file: "packages/server/src/modules/todos/commands/zzprobe-parity.handler.ts",
     source: "export const probeParityHandler = () => null;\n",
   },
   {
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/interface/http/*.endpoint.ts/requires",
     file: "packages/server/src/modules/todos/interface/http/zzprobe-parity.endpoint.ts",
     source: "export const probeParityEndpoint = () => null;\n",
   },
   {
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "web/features/{feature}/*.view-model.ts/requires",
     file: "packages/web/features/zzprobe/parity.view-model.ts",
     source: "export const probeAtom = null;\n",
   },
   {
-    // The architecture plugin's own per-rule coverage lives in
-    // `architecture.yaml` — every rule carries a `probe` the plugin
-    // refuses to load without. What these three prove is the WIRING: that the
-    // plugin is loaded, its rule is enabled, its globs match, and resolution is
-    // live rather than quietly failing open.
-    rule: "architecture/imports",
+    // Every rule of the manifest already carries a `probe` goodbones refuses to
+    // load without. What these prove is the WIRING: that the check walks this
+    // tree, its globs match real paths, and resolution is live rather than
+    // quietly failing open.
+    linter: "goodbones",
+    rule: "server-src/modules/{module}/commands/imports",
     file: "packages/server/src/modules/todos/commands/zzprobe-arch.handler.ts",
     source:
       'import { OrganizationRepository } from "@/modules/organization/domain/organization/organization.repository.js";\n\nexport const probe = OrganizationRepository;\n',
@@ -230,38 +246,43 @@ const PROBES = [
     // An import nobody can resolve is an import no rule can police, so the
     // resolver failing open would disarm every rule at once without changing a
     // single line of config.
-    rule: "architecture/imports",
+    linter: "goodbones",
+    rule: "unresolved-import",
     file: "packages/server/src/zzprobe-unresolved.ts",
     source: 'import { probe } from "@org/definitely-not-a-real-package";\n\nexport { probe };\n',
   },
   {
-    // A repo-wide deny shares its rule id with every import allowlist, so these
-    // two are matched on their message: a server file also breaks the server's
-    // own allowlist, and that finding alone must not pass the probe. Alchemy is
+    // A repo-wide deny is named by its position, so these are matched on their
+    // message too: a deny added above one must not leave another answering for it.
+    // Alchemy is
     // installed only under @org/infra, so the probe reaches it by path — the
     // rule matches the resolved file, whatever the specifier.
-    rule: "architecture/imports",
+    linter: "goodbones",
+    rule: "repo/deny-3",
     message: "Alchemy is infrastructure-as-code and stays in @org/infra.",
     file: "packages/server/src/zzprobe-alchemy.ts",
     source:
       'import * as Alchemy from "../../infra/node_modules/alchemy/lib/index.js";\n\nexport const probe = Alchemy;\n',
   },
   {
-    rule: "architecture/imports",
+    linter: "goodbones",
+    rule: "repo/deny-5",
     message: "Better Auth is the identity provider's implementation and stays in @org/identity.",
     file: "packages/server/src/zzprobe-better-auth.ts",
     source:
       'import { betterAuth } from "../../identity/node_modules/better-auth/dist/index.mjs";\n\nexport const probe = betterAuth;\n',
   },
   {
-    rule: "architecture/imports",
+    linter: "goodbones",
+    rule: "repo/deny-10",
     message:
       "Only a Worker entrypoint, in a platform/worker/ folder, may import cloudflare:workers",
     file: "packages/server/src/zzprobe-workers.ts",
     source: 'import { env } from "cloudflare:workers";\n\nexport const probe = env;\n',
   },
   {
-    rule: "architecture/imports",
+    linter: "goodbones",
+    rule: "repo/deny-7",
     message:
       "Only the Svelte component library's primitives/ may name a third-party visual library.",
     file: "packages/components/providers/zzprobe-bits.svelte",
@@ -270,7 +291,8 @@ const PROBES = [
   },
   {
     // The prop surface, read out of a Svelte component's module script.
-    rule: "architecture/members",
+    linter: "goodbones",
+    rule: "components/members-0",
     message: "reopens the component's surface to arbitrary paint",
     file: "packages/components/patterns/zzprobe-members.svelte",
     source:
@@ -302,27 +324,31 @@ const PROBES = [
     // The SvelteKit app's MVVM (ADR-0037), read out of script blocks: a View
     // holding state, a View reaching past its ViewModel, a ViewModel running an
     // Effect by hand, and a file in features/ with no view-tier stereotype.
-    rule: "architecture/members",
+    linter: "goodbones",
+    rule: "web/features/{feature}/*.view.svelte/members-0",
     message: "puts state or behaviour in the View",
     file: "packages/web/features/zzprobe/probe.view.svelte",
     source: '<script lang="ts">\n  let count = $state(0);\n</script>\n\n{count}\n',
   },
   {
-    rule: "architecture/imports",
+    linter: "goodbones",
+    rule: "web/features/{feature}/*.view.svelte/imports",
     message: "A View depends on its ViewModel and the bridge that reads it",
     file: "packages/web/features/zzprobe/reach.view.svelte",
     source:
       '<script lang="ts">\n  import { apiTransportAtom } from "@/services/atom/api-transport.shared";\n  const probe = apiTransportAtom;\n</script>\n\n{String(probe)}\n',
   },
   {
-    rule: "architecture/members",
+    linter: "goodbones",
+    rule: "web/features/{feature}/*.view-model.ts/members-0",
     message: "runs an Effect by hand, outside the atom runtime",
     file: "packages/web/features/zzprobe/probe.view-model.ts",
     source:
       'import * as Effect from "effect/Effect";\n\nexport const probe = Effect.runPromise(Effect.void);\n',
   },
   {
-    rule: "architecture/structure",
+    linter: "goodbones",
+    rule: "web/features/layout",
     file: "packages/web/features/zzprobe-untiered.ts",
     source: "export const probe = 1;\n",
   },
@@ -394,7 +420,7 @@ for (const probe of PROBES) {
   written.push(probe.file);
 }
 
-const oxlintProbes = PROBES.filter((probe) => probe.linter !== "eslint");
+const oxlintProbes = PROBES.filter((probe) => probe.linter === undefined);
 const eslintProbes = PROBES.filter((probe) => probe.linter === "eslint");
 
 let output = "";
@@ -438,6 +464,27 @@ for (const result of JSON.parse(eslintOutput || "[]")) {
       message: message.message,
     });
   }
+}
+
+// The gate itself, over the roots the gate walks. Not `npx`: goodbones is not an
+// npm package, so a missing binary would send npx to the registry for the name.
+const checked = spawnSync("node_modules/.bin/goodbones", ["check", "packages", "--json"], {
+  cwd: repoRoot,
+  encoding: "utf8",
+  maxBuffer: 64 * 1024 * 1024,
+});
+if (!checked.stdout) {
+  throw new Error(
+    `goodbones check did not run: ${checked.error?.message ?? checked.stderr.trim()}\n` +
+      "Run `pnpm install` without SKIP_GOODBONES.",
+  );
+}
+const report = JSON.parse(checked.stdout);
+for (const { file, message, ruleName } of report.violations) {
+  diagnostics.push({ rule: ruleName, file, message });
+}
+for (const { detail, file } of report.unresolved) {
+  diagnostics.push({ rule: "unresolved-import", file, message: detail });
 }
 
 const results = PROBES.map((probe) => ({
