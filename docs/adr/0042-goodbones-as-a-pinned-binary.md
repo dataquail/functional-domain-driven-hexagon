@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-22
+- Amended: 2026-12-26 — goodbones 0.4.0 judges JavaScript and declaration files, reads a Svelte `<script>` tag with a `>` in an attribute, and fails on a file it cannot parse.
 - Amends: ADR-0025 (oxlint no longer runs the architecture policy), ADR-0029 (the engine is a released binary, not npm packages), ADR-0028 (the edge table is a data file).
 
 ## Context and Problem Statement
@@ -24,11 +25,12 @@ Install the released binary and make `goodbones check packages` the only gate fo
 ### Consequences
 
 - The binary and the npm **command** it replaced gave byte-identical `check`, `conformance`, `coverage` and `campaigns` output on the commit this started from, and identical `check --json` with 27 planted violations. That compares one command with the other. It says nothing about the oxlint plugin, which judged files neither command walks.
-- **Coverage is lost with the plugin.** goodbones walks `.ts`, `.tsx`, `.mts`, `.cts` and `.svelte` under `packages/`. These are no longer held to the policy:
-  - `.js`, `.mjs`, `.jsx` and `.d.ts` files under `packages/`. A `packages/web/services/x.js` that re-exports a server module was refused by `pnpm lint` before and passes every gate now. Two tracked files are affected, `packages/components/postcss.config.mjs` and `packages/web/src/app.d.ts`. The gap is the engine's, [goodbones#317](https://github.com/dataquail/goodbones/issues/317), and is not worked around here.
-  - The script of a `.svelte` component whose `<script>` tag holds a `>` inside an attribute, such as `generics="T extends Record<string, unknown>"`. goodbones ends the tag at that `>` and reads no imports, exports or members, so only the rules about the file's path and siblings still fire. The plugin refused a forbidden import there. No component is written that way today ([goodbones#180](https://github.com/dataquail/goodbones/issues/180)).
+- **Coverage is lost with the plugin.** goodbones walks the TypeScript, JavaScript and `.svelte` files under `packages/`. These are not held to the policy:
+  - A `.js`, `.jsx`, `.mjs`, `.cjs`, `.d.ts`, `.d.mts` or `.d.cts` file that a committed `.gitignore` names, since a compiler writes such files beside their sources. Here that is the first five kinds under `packages/*/src/`, `packages/web/src/app.d.ts` excepted, and what SvelteKit generates in `.svelte-kit/`. One force-added there is tracked and still not judged ([goodbones#335](https://github.com/dataquail/goodbones/issues/335)).
   - Any file in a folder named `build`, `dist`, `coverage`, `.next` or `storybook-static`, at any depth. goodbones never enters one, and does not say so ([goodbones#330](https://github.com/dataquail/goodbones/issues/330)). Here oxlint already ignored `build` and `dist`, and git ignores all but `.next`, so what `pnpm lint` loses is `.next`, plus a file force-added in `coverage` or `storybook-static` at commit time. No tracked file is in such a folder.
   - Files outside `packages/`: `scripts/`, `tools/` and the root's own. The plugin held a staged `.ts` file there to the repo-wide `deny` rules and to the unresolved-import error. CI never did, and the roots stay `packages`.
+- Amended 2026-12-26: under 0.2.0 no `.js`, `.mjs`, `.jsx` or `.d.ts` file was judged ([goodbones#317](https://github.com/dataquail/goodbones/issues/317)), nor the script of a component whose `<script>` tag held a `>` inside an attribute ([goodbones#180](https://github.com/dataquail/goodbones/issues/180)). Both are now.
+- A file goodbones cannot parse fails the check and is named, whichever rules select it. 0.2.0 left its imports unread and said nothing.
 - The hook judges the working tree, not the index. A violation that is staged but already fixed in the working tree is committed, and CI's Lint job refuses it. An unstaged violation blocks a clean commit.
 - `pnpm lint` no longer reports architecture violations, and the oxlint editor extension no longer shows them. `goodbones-lsp`, installed beside the binary, does, through a generic LSP client.
 - Every commit runs the check, which takes about a second.

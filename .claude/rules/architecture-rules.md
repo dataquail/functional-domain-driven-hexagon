@@ -443,20 +443,21 @@ entry.
 
 ## What the check does not read
 
-**A `.js`, `.mjs`, `.jsx` or `.d.ts` file, or anything outside `packages/`.** goodbones walks
-`.ts`, `.tsx`, `.mts`, `.cts` and `.svelte` under the root it is given, so no rule holds the others:
-a `.js` file in a closed folder passes (goodbones#317, ADR-0042). Write TypeScript.
+**Anything outside `packages/`.** goodbones walks the root it is given.
+
+**A JavaScript or declaration file that a committed `.gitignore` names**, even when it is tracked
+(goodbones#335). Here that is `.js`, `.jsx`, `.mjs`, `.cjs` and `.d.ts` under `packages/*/src/`, where a
+misconfigured build writes them (`packages/web/src/app.d.ts` is excepted), and what SvelteKit generates
+in `.svelte-kit/`. Every other one is held to its node like the TypeScript beside it.
 
 **A folder named `build`, `dist`, `coverage`, `.next` or `storybook-static`**, at any depth. The
 check never enters one, and says nothing about it (goodbones#330). Give a source folder another name.
 
-**The script of a Svelte component whose `<script>` tag has a `>` inside an attribute.** Its
-imports, exports and members go unread, so every rule about them is off for that file
-(goodbones#180). Keep `>` out of `generics`; see the frontend rule.
-
 **A Svelte component's markup.** goodbones reads a `.svelte` file's script blocks, so every
 family reaches a component's imports, exports and declarations. An element, an attribute or an
 expression in the template is ESLint's (`pnpm lint:svelte`, ADR-0036).
+
+A file goodbones cannot parse is not skipped: the check names it and fails, whichever rules select it.
 
 oxlint's own `import/no-cycle` stays enabled beside the `graph` section for editor-speed feedback
 on the one graph rule it can approximate, and is probed like everything else.

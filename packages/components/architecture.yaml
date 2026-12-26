@@ -60,12 +60,13 @@ members:
     probe:
       source: "export type ZzProbeProps = { readonly class?: string };"
       name: class
-# Storybook loads a story's meta, its configuration and Vite's by default export.
+# Storybook loads a story's meta, its configuration, Vite's and PostCSS's by default export.
 surface:
   - use: no-default-exports
     except:
       - "**/vitest.config.ts"
       - "~/components/vite.config.ts"
+      - "~/components/postcss.config.mjs"
       - "~/components/.storybook/**"
 imports:
   message: >-
@@ -81,6 +82,9 @@ children:
         A build-configuration file names the tool it configures and nothing else — no web, no
         server.
       external: [vite, vitest, "@sveltejs/vite-plugin-svelte", "@testing-library/svelte"]
+
+  # Storybook's Vite compiles Tailwind through this file, which names its plugin by a string.
+  "postcss.config.mjs": { use: config-file }
 
   # The only tier allowed to name a third-party visual library, so the
   # prop surface of those libraries stops here.

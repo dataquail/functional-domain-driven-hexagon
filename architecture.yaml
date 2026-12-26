@@ -261,6 +261,8 @@ graph:
         # Framework-loaded by convention.
         - "~/components/.storybook/**"
         - "~/components/vite.config.ts"
+        # Vite looks this up by name when Storybook compiles the library's Tailwind.
+        - "~/components/postcss.config.mjs"
         - "~/web/vite.config.ts"
         - "~/web/src/routes/**"
         - "~/web/src/app.d.ts"

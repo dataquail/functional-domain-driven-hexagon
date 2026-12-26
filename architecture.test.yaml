@@ -983,6 +983,16 @@ imports:
     to: packages/server/src/globals/application/ddd/domain-event.ts
     expect: refused
     by: "web/services/imports"
+  # A JavaScript file is held to the node it sits in, like the TypeScript beside it.
+  - name: a JavaScript file in the Model reaching the server
+    from: packages/web/services/legacy.js
+    to: packages/server/src/globals/application/ddd/domain-event.ts
+    expect: refused
+    by: "web/services/imports"
+  - name: a JavaScript file in the Model using the contracts
+    from: packages/web/services/legacy.js
+    to: packages/contracts/src/Policy.ts
+    expect: allowed
   - name: a route composing a View and the hydration boundary
     from: "packages/web/src/routes/(authed)/users/+page.svelte"
     to: packages/web/services/bridge/hydration-boundary.svelte
