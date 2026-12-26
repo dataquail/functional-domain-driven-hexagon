@@ -376,8 +376,8 @@ Two gates back that up, and they answer different questions:
   every gate has to report them — `goodbones check packages`, oxlint and ESLint (the Svelte markup
   rules, ADR-0036, ADR-0037). An architecture probe names the rule by the `ruleName` that
   `check --json` prints; a repo-wide `deny` is named by its position (`repo/deny-3`), so its probe
-  also names the message. This is where `members`, `surface`, `structure`, an unresolved import and
-  a real `.svelte` file are proved, none of which `architecture.test.yaml` can state.
+  also names the message. This is where `members`, `surface`, `structure`, an unresolved import, a
+  file that does not parse and a real `.svelte` file are proved, none of which `architecture.test.yaml` can state.
 - `pnpm lint:edges` — the **semantics**: `goodbones test` holds the policy to
   `architecture.test.yaml`, the imports and graph shapes it should refuse and allow. State `by` on a
   refusal, so one refused for another reason fails, and put the nearest legal import beside it. An
@@ -446,9 +446,10 @@ entry.
 **Anything outside `packages/`.** goodbones walks the root it is given.
 
 **A JavaScript or declaration file that a committed `.gitignore` names**, even when it is tracked
-(goodbones#335). Here that is `.js`, `.jsx`, `.mjs`, `.cjs` and `.d.ts` under `packages/*/src/`, where a
-misconfigured build writes them (`packages/web/src/app.d.ts` is excepted), and what SvelteKit generates
-in `.svelte-kit/`. Every other one is held to its node like the TypeScript beside it.
+(goodbones#335). Any pattern counts: the root's names those files under `packages/*/src/`, where a
+misconfigured build writes them, and whole folders at any depth, such as `tmp/`, `test-results/` and
+`.svelte-kit/`. One it does not name is held to its node like the TypeScript beside it. An extensionless
+import still resolves to an ignored `.d.ts`, so a stale one hides that its source is gone.
 
 **A folder named `build`, `dist`, `coverage`, `.next` or `storybook-static`**, at any depth. The
 check never enters one, and says nothing about it (goodbones#330). Give a source folder another name.

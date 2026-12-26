@@ -252,6 +252,13 @@ const PROBES = [
     source: 'import { probe } from "@org/definitely-not-a-real-package";\n\nexport { probe };\n',
   },
   {
+    // No rule sees what is in a file that does not parse, so the check has to name it.
+    linter: "goodbones",
+    rule: "unparsed-file",
+    file: "packages/server/src/zzprobe-unparsed.ts",
+    source: "export const probe = (: number => {;\n",
+  },
+  {
     // A repo-wide deny is named by its position, so these are matched on their
     // message too: a deny added above one must not leave another answering for it.
     // Alchemy is
@@ -337,6 +344,14 @@ const PROBES = [
     file: "packages/web/features/zzprobe/reach.view.svelte",
     source:
       '<script lang="ts">\n  import { apiTransportAtom } from "@/services/atom/api-transport.shared";\n  const probe = apiTransportAtom;\n</script>\n\n{String(probe)}\n',
+  },
+  {
+    // A `>` inside an attribute must not end the script tag, or the imports go unread.
+    linter: "goodbones",
+    rule: "web/features/{feature}/*.view.svelte/imports",
+    file: "packages/web/features/zzprobe/generic.view.svelte",
+    source:
+      '<script lang="ts" generics="T extends Record<string, unknown>">\n  import { apiTransportAtom } from "@/services/atom/api-transport.shared";\n  const { row }: { readonly row: T } = $props();\n</script>\n\n{String(row)}{String(apiTransportAtom)}\n',
   },
   {
     linter: "goodbones",
@@ -485,6 +500,9 @@ for (const { file, message, ruleName } of report.violations) {
 }
 for (const { detail, file } of report.unresolved) {
   diagnostics.push({ rule: "unresolved-import", file, message: detail });
+}
+for (const file of report.unparsed) {
+  diagnostics.push({ rule: "unparsed-file", file, message: "" });
 }
 
 const results = PROBES.map((probe) => ({
