@@ -376,8 +376,8 @@ Two gates back that up, and they answer different questions:
   every gate has to report them — `goodbones check packages`, oxlint and ESLint (the Svelte markup
   rules, ADR-0036, ADR-0037). An architecture probe names the rule by the `ruleName` that
   `check --json` prints; a repo-wide `deny` is named by its position (`repo/deny-3`), so its probe
-  also names the message. This is where `members`, `surface`, `structure`, an unresolved import and
-  a real `.svelte` file are proved, none of which `architecture.test.yaml` can state.
+  also names the message. This is where `members`, `surface`, `structure`, an unresolved import, a
+  file that does not parse and a real `.svelte` file are proved, none of which `architecture.test.yaml` can state.
 - `pnpm lint:edges` — the **semantics**: `goodbones test` holds the policy to
   `architecture.test.yaml`, the imports and graph shapes it should refuse and allow. State `by` on a
   refusal, so one refused for another reason fails, and put the nearest legal import beside it. An
@@ -443,20 +443,22 @@ entry.
 
 ## What the check does not read
 
-**A `.js`, `.mjs`, `.jsx` or `.d.ts` file, or anything outside `packages/`.** goodbones walks
-`.ts`, `.tsx`, `.mts`, `.cts` and `.svelte` under the root it is given, so no rule holds the others:
-a `.js` file in a closed folder passes (goodbones#317, ADR-0042). Write TypeScript.
+**Anything outside `packages/`.** goodbones walks the root it is given.
+
+**A JavaScript or declaration file that a committed `.gitignore` names**, even when it is tracked
+(goodbones#335). Any pattern counts: the root's names those files under `packages/*/src/`, where a
+misconfigured build writes them, and whole folders at any depth, such as `tmp/`, `test-results/` and
+`.svelte-kit/`. One it does not name is held to its node like the TypeScript beside it. An extensionless
+import still resolves to an ignored `.d.ts`, so a stale one hides that its source is gone.
 
 **A folder named `build`, `dist`, `coverage`, `.next` or `storybook-static`**, at any depth. The
 check never enters one, and says nothing about it (goodbones#330). Give a source folder another name.
 
-**The script of a Svelte component whose `<script>` tag has a `>` inside an attribute.** Its
-imports, exports and members go unread, so every rule about them is off for that file
-(goodbones#180). Keep `>` out of `generics`; see the frontend rule.
-
 **A Svelte component's markup.** goodbones reads a `.svelte` file's script blocks, so every
 family reaches a component's imports, exports and declarations. An element, an attribute or an
 expression in the template is ESLint's (`pnpm lint:svelte`, ADR-0036).
+
+A file goodbones cannot parse is not skipped: the check names it and fails, whichever rules select it.
 
 oxlint's own `import/no-cycle` stays enabled beside the `graph` section for editor-speed feedback
 on the one graph rule it can approximate, and is probed like everything else.
